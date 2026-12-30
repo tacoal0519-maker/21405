@@ -1,0 +1,5452 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>烫色纸片ddl查询</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --canvas: #F4F4F2;
+      --surface: #FFFFFF;
+      --surface-soft: #F9F9F8;
+      --ink: #141416;
+      --ink-secondary: #52525B;
+      --ink-muted: #84848E;
+      --shell-bg: rgba(20, 20, 22, 0.036);
+      --shell-ring: rgba(20, 20, 22, 0.058);
+      --hairline: rgba(20, 20, 22, 0.075);
+      --hairline-strong: rgba(20, 20, 22, 0.12);
+      --core-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.92), 0 10px 26px -12px rgba(20, 20, 22, 0.08), 0 2px 6px -2px rgba(20, 20, 22, 0.04);
+      --island-shadow: 0 14px 36px -12px rgba(20, 20, 22, 0.12), 0 2px 8px -2px rgba(20, 20, 22, 0.05), 0 0 0 1px rgba(20, 20, 22, 0.06);
+      --modal-shadow: 0 28px 64px -18px rgba(20, 20, 22, 0.22), 0 8px 20px -8px rgba(20, 20, 22, 0.08);
+      --dropdown-shadow: 0 16px 36px -10px rgba(20, 20, 22, 0.16), 0 4px 10px -2px rgba(20, 20, 22, 0.06), 0 0 0 1px rgba(20, 20, 22, 0.08);
+      --spring: cubic-bezier(0.32, 0.72, 0, 1);
+
+      --warn-amber-bg: rgba(217, 119, 6, 0.10);
+      --warn-amber-text: #92400E;
+      --warn-amber-ring: rgba(217, 119, 6, 0.24);
+
+      --warn-orange-bg: rgba(234, 88, 12, 0.10);
+      --warn-orange-text: #9A3412;
+      --warn-orange-ring: rgba(234, 88, 12, 0.24);
+
+      --warn-crimson-bg: rgba(225, 29, 72, 0.10);
+      --warn-crimson-text: #9F1239;
+      --warn-crimson-ring: rgba(225, 29, 72, 0.26);
+
+      --ok-bg: rgba(16, 185, 129, 0.10);
+      --ok-text: #065F46;
+      --ok-ring: rgba(16, 185, 129, 0.22);
+
+      --font-sans: "Plus Jakarta Sans", "PingFang SC", "Hiragino Sans GB", "Noto Sans SC", -apple-system, BlinkMacSystemFont, sans-serif;
+      --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html {
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+      text-rendering: optimizeLegibility;
+    }
+
+    body {
+      min-height: 100dvh;
+      background-color: var(--canvas);
+      color: var(--ink);
+      font-family: var(--font-sans);
+      font-size: 14px;
+      line-height: 1.5;
+      overflow-x: hidden;
+      padding-bottom: 56px;
+    }
+
+    /* Fixed non-interactive micro film-grain overlay */
+    .film-grain {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 999;
+      opacity: 0.025;
+      background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+    }
+
+    .tabular {
+      font-variant-numeric: tabular-nums;
+    }
+
+    .mono {
+      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
+    }
+
+    svg.ico {
+      width: 16px;
+      height: 16px;
+      stroke: currentColor;
+      fill: none;
+      stroke-width: 1.25;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+      flex-shrink: 0;
+    }
+
+    svg.ico-sm {
+      width: 14px;
+      height: 14px;
+    }
+
+    svg.ico-lg {
+      width: 18px;
+      height: 18px;
+    }
+
+    @keyframes spinGpu {
+      from { transform: rotate(0deg); }
+      to { transform: rotate(360deg); }
+    }
+
+    .is-spinning {
+      animation: spinGpu 900ms linear infinite;
+      will-change: transform;
+    }
+
+    /* Double-Bezel Machined Hardware Architecture */
+    .bezel-shell {
+      background: var(--shell-bg);
+      box-shadow: 0 0 0 1px var(--shell-ring);
+      padding: 6px;
+      border-radius: 24px;
+    }
+
+    .bezel-core {
+      background: var(--surface);
+      border-radius: 18px;
+      box-shadow: var(--core-shadow);
+    }
+
+    /* Fluid Island Floating Navigation */
+    .island-wrap {
+      position: sticky;
+      top: 16px;
+      z-index: 50;
+      display: flex;
+      justify-content: center;
+      padding: 0 16px;
+      pointer-events: none;
+    }
+
+    .island-nav {
+      pointer-events: auto;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      width: fit-content;
+      max-width: min(96vw, 1220px);
+      padding: 6px 8px 6px 14px;
+      border-radius: 9999px;
+      background: rgba(255, 255, 255, 0.82);
+      -webkit-backdrop-filter: blur(22px) saturate(160%);
+      backdrop-filter: blur(22px) saturate(160%);
+      box-shadow: var(--island-shadow);
+    }
+
+    .brand-mark {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      padding-right: 4px;
+      user-select: none;
+    }
+
+    .brand-dot {
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      background: var(--ink);
+      color: #FFFFFF;
+      display: grid;
+      place-items: center;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.2);
+    }
+
+    .brand-text {
+      display: flex;
+      flex-direction: column;
+      line-height: 1.1;
+    }
+
+    .brand-title {
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      color: var(--ink);
+    }
+
+    .brand-sub {
+      font-size: 10px;
+      color: var(--ink-muted);
+      letter-spacing: 0.02em;
+    }
+
+    .nav-divider {
+      width: 1px;
+      height: 20px;
+      background: var(--hairline);
+      flex-shrink: 0;
+    }
+
+    /* Segmented View Switcher with GPU-only Sliding Pill */
+    .seg-control {
+      position: relative;
+      display: grid;
+      grid-template-columns: repeat(3, 76px);
+      padding: 3px;
+      border-radius: 9999px;
+      background: rgba(20, 20, 22, 0.05);
+      box-shadow: inset 0 1px 2px rgba(20, 20, 22, 0.04);
+    }
+
+    .seg-indicator {
+      position: absolute;
+      top: 3px;
+      left: 3px;
+      width: 76px;
+      height: calc(100% - 6px);
+      border-radius: 9999px;
+      background: #FFFFFF;
+      box-shadow: 0 2px 8px rgba(20, 20, 22, 0.09), 0 0 0 1px rgba(20, 20, 22, 0.04);
+      transition: transform 320ms var(--spring);
+      pointer-events: none;
+      will-change: transform;
+    }
+
+    .seg-btn {
+      position: relative;
+      z-index: 1;
+      height: 30px;
+      border: none;
+      background: transparent;
+      font-family: inherit;
+      font-size: 12.5px;
+      font-weight: 500;
+      color: var(--ink-secondary);
+      cursor: pointer;
+      border-radius: 9999px;
+      transition: color 220ms var(--spring), transform 180ms var(--spring);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+    }
+
+    .seg-btn:active {
+      transform: scale(0.97);
+    }
+
+    .seg-btn.active {
+      color: var(--ink);
+      font-weight: 600;
+    }
+
+    .seg-count {
+      font-size: 10.5px;
+      color: var(--ink-muted);
+      font-family: var(--font-mono);
+    }
+
+    .seg-btn.active .seg-count {
+      color: var(--ink-secondary);
+    }
+
+    /* Island Utility Icon Buttons & Sync Status Pill */
+    .island-tools {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .icon-pill-btn {
+      height: 34px;
+      padding: 0 10px;
+      border-radius: 9999px;
+      border: none;
+      background: transparent;
+      color: var(--ink-secondary);
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: 500;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      cursor: pointer;
+      transition: background-color 220ms var(--spring), color 220ms var(--spring), transform 180ms var(--spring);
+      white-space: nowrap;
+    }
+
+    .icon-pill-btn:hover {
+      background: rgba(20, 20, 22, 0.055);
+      color: var(--ink);
+    }
+
+    .icon-pill-btn:active {
+      transform: scale(0.96);
+    }
+
+    .icon-pill-btn.icon-only {
+      width: 34px;
+      padding: 0;
+      justify-content: center;
+    }
+
+    .sync-pill-btn {
+      height: 34px;
+      padding: 0 11px;
+      border-radius: 9999px;
+      border: none;
+      background: rgba(20, 20, 22, 0.045);
+      box-shadow: 0 0 0 1px var(--hairline);
+      color: var(--ink-secondary);
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: 600;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      cursor: pointer;
+      transition: transform 180ms var(--spring), background-color 220ms var(--spring), color 220ms var(--spring);
+      white-space: nowrap;
+    }
+
+    .sync-pill-btn:hover {
+      background: rgba(20, 20, 22, 0.08);
+      color: var(--ink);
+    }
+
+    .sync-pill-btn:active {
+      transform: scale(0.97);
+    }
+
+    .sync-pill-btn.st-synced {
+      background: var(--ok-bg);
+      color: var(--ok-text);
+      box-shadow: 0 0 0 1px var(--ok-ring);
+    }
+
+    .sync-pill-btn.st-dirty {
+      background: var(--warn-amber-bg);
+      color: var(--warn-amber-text);
+      box-shadow: 0 0 0 1px var(--warn-amber-ring);
+    }
+
+    .sync-pill-btn.st-syncing {
+      background: rgba(20, 20, 22, 0.08);
+      color: var(--ink);
+      box-shadow: 0 0 0 1px var(--hairline-strong);
+    }
+
+    .sync-pill-btn.st-offline {
+      background: var(--warn-crimson-bg);
+      color: var(--warn-crimson-text);
+      box-shadow: 0 0 0 1px var(--warn-crimson-ring);
+    }
+
+    .sync-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: currentColor;
+      flex-shrink: 0;
+    }
+
+    /* Nested Button-in-Button Primary CTA */
+    .btn-primary-nested {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      padding: 5px 6px 5px 16px;
+      border-radius: 9999px;
+      border: none;
+      background: var(--ink);
+      color: #FFFFFF;
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 600;
+      letter-spacing: -0.01em;
+      cursor: pointer;
+      box-shadow: 0 6px 18px -6px rgba(20, 20, 22, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.16);
+      transition: transform 220ms var(--spring), opacity 220ms var(--spring);
+      white-space: nowrap;
+    }
+
+    .btn-primary-nested:hover {
+      opacity: 0.95;
+    }
+
+    .btn-primary-nested:active {
+      transform: scale(0.98);
+    }
+
+    .btn-primary-nested .icon-well {
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      background: rgba(255, 255, 255, 0.15);
+      display: grid;
+      place-items: center;
+      transition: transform 280ms var(--spring);
+    }
+
+    .btn-primary-nested:hover .icon-well {
+      transform: translate(1.5px, -1.5px) scale(1.05);
+    }
+
+    .btn-light-nested {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 5px 6px 5px 14px;
+      border-radius: 9999px;
+      border: none;
+      background: var(--surface-soft);
+      box-shadow: 0 0 0 1px var(--hairline);
+      color: var(--ink);
+      font-family: inherit;
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: transform 200ms var(--spring), background-color 200ms var(--spring);
+      white-space: nowrap;
+    }
+
+    .btn-light-nested:hover {
+      background: #EFEFED;
+    }
+
+    .btn-light-nested:active {
+      transform: scale(0.98);
+    }
+
+    .btn-light-nested .icon-well {
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      background: rgba(20, 20, 22, 0.06);
+      display: grid;
+      place-items: center;
+      transition: transform 260ms var(--spring);
+    }
+
+    .btn-light-nested:hover .icon-well {
+      transform: translate(1.5px, -1.5px) scale(1.05);
+    }
+
+    /* Main Container */
+    .app-container {
+      max-width: 1240px;
+      margin: 0 auto;
+      padding: 24px 20px 0;
+    }
+
+    /* Asymmetrical Bento Summary Row */
+    .bento-grid {
+      display: grid;
+      grid-template-columns: repeat(12, minmax(0, 1fr));
+      gap: 16px;
+      margin-bottom: 22px;
+    }
+
+    .bento-hero {
+      grid-column: span 5;
+    }
+
+    .bento-kpi {
+      grid-column: span 7;
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 16px;
+    }
+
+    .bento-hero .bezel-core {
+      height: 100%;
+      padding: 18px 20px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 12px;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .hero-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .eyebrow {
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      color: var(--ink-muted);
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .hero-body {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 14px;
+    }
+
+    .hero-title {
+      font-size: 17px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      color: var(--ink);
+      line-height: 1.3;
+      display: -webkit-box;
+      -webkit-line-clamp: 1;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+
+    .hero-meta {
+      margin-top: 4px;
+      font-size: 12.5px;
+      color: var(--ink-secondary);
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .hero-days {
+      text-align: right;
+      flex-shrink: 0;
+    }
+
+    .hero-days-num {
+      font-size: 28px;
+      font-weight: 700;
+      letter-spacing: -0.03em;
+      line-height: 1;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .hero-days-label {
+      font-size: 11px;
+      color: var(--ink-muted);
+      margin-top: 3px;
+    }
+
+    .kpi-card .bezel-core {
+      height: 100%;
+      padding: 18px 18px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .kpi-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      color: var(--ink-muted);
+      font-size: 12px;
+      font-weight: 500;
+    }
+
+    .kpi-icon-box {
+      width: 28px;
+      height: 28px;
+      border-radius: 10px;
+      background: var(--surface-soft);
+      box-shadow: 0 0 0 1px var(--hairline);
+      display: grid;
+      place-items: center;
+      color: var(--ink-secondary);
+    }
+
+    .kpi-val {
+      font-size: 26px;
+      font-weight: 700;
+      letter-spacing: -0.03em;
+      line-height: 1.05;
+      color: var(--ink);
+    }
+
+    .kpi-sub {
+      font-size: 11.5px;
+      color: var(--ink-muted);
+    }
+
+    /* Filter & Search Bar */
+    .toolbar-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-bottom: 18px;
+    }
+
+    .filter-pills {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .chip-btn {
+      height: 32px;
+      padding: 0 13px;
+      border-radius: 9999px;
+      border: none;
+      background: rgba(255, 255, 255, 0.72);
+      box-shadow: 0 0 0 1px var(--hairline);
+      color: var(--ink-secondary);
+      font-family: inherit;
+      font-size: 12.5px;
+      font-weight: 500;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: transform 180ms var(--spring), background-color 200ms var(--spring), color 200ms var(--spring);
+    }
+
+    .chip-btn:hover {
+      background: #FFFFFF;
+      color: var(--ink);
+    }
+
+    .chip-btn:active {
+      transform: scale(0.97);
+    }
+
+    .chip-btn.active {
+      background: var(--ink);
+      color: #FFFFFF;
+      box-shadow: 0 4px 12px -4px rgba(20, 20, 22, 0.3);
+    }
+
+    .chip-btn.demo-clear {
+      background: var(--warn-amber-bg);
+      color: var(--warn-amber-text);
+      box-shadow: 0 0 0 1px var(--warn-amber-ring);
+    }
+
+    .chip-btn.demo-clear:hover {
+      background: rgba(217, 119, 6, 0.16);
+    }
+
+    .search-box {
+      position: relative;
+      width: 280px;
+      max-width: 100%;
+    }
+
+    .search-box svg {
+      position: absolute;
+      left: 12px;
+      top: 50%;
+      transform: translateY(-50%);
+      color: var(--ink-muted);
+      pointer-events: none;
+    }
+
+    .search-input {
+      width: 100%;
+      height: 36px;
+      padding: 0 32px 0 36px;
+      border-radius: 9999px;
+      border: none;
+      background: #FFFFFF;
+      box-shadow: 0 0 0 1px var(--hairline), 0 2px 6px -2px rgba(20, 20, 22, 0.04);
+      font-family: inherit;
+      font-size: 13px;
+      color: var(--ink);
+      outline: none;
+      transition: box-shadow 220ms var(--spring);
+    }
+
+    .search-input::placeholder {
+      color: var(--ink-muted);
+    }
+
+    .search-input:focus {
+      box-shadow: 0 0 0 1.5px rgba(20, 20, 22, 0.35), 0 6px 16px -6px rgba(20, 20, 22, 0.08);
+    }
+
+    .search-clear {
+      position: absolute;
+      right: 8px;
+      top: 50%;
+      transform: translateY(-50%);
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      border: none;
+      background: rgba(20, 20, 22, 0.06);
+      color: var(--ink-secondary);
+      display: grid;
+      place-items: center;
+      cursor: pointer;
+    }
+
+    /* Order Card Grid */
+    .cards-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 20px;
+      align-items: start;
+    }
+
+    .order-card-shell {
+      position: relative;
+      z-index: 1;
+      opacity: 0;
+      transform: translateY(10px);
+      animation: cardIn 340ms var(--spring) forwards;
+      transition: transform 280ms var(--spring);
+    }
+
+    .order-card-shell:hover {
+      transform: translateY(-2px);
+    }
+
+    .order-card-shell.has-open-menu {
+      z-index: 30;
+    }
+
+    @keyframes cardIn {
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    .order-core {
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .order-core.is-all-done {
+      opacity: 0.78;
+    }
+
+    /* Card Header */
+    .card-head {
+      display: flex;
+      gap: 13px;
+      align-items: flex-start;
+    }
+
+    .thumb-wrap {
+      width: 64px;
+      height: 64px;
+      border-radius: 13px;
+      overflow: hidden;
+      flex-shrink: 0;
+      background: var(--surface-soft);
+      box-shadow: 0 0 0 1px var(--hairline);
+      cursor: pointer;
+      position: relative;
+      display: grid;
+      place-items: center;
+      color: var(--ink-muted);
+      transition: transform 220ms var(--spring);
+    }
+
+    .thumb-wrap:hover {
+      transform: scale(1.03);
+    }
+
+    .thumb-wrap:active {
+      transform: scale(0.97);
+    }
+
+    .thumb-wrap img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+
+    .thumb-zoom-hint {
+      position: absolute;
+      right: 4px;
+      bottom: 4px;
+      width: 20px;
+      height: 20px;
+      border-radius: 6px;
+      background: rgba(20, 20, 22, 0.56);
+      color: #FFFFFF;
+      display: grid;
+      place-items: center;
+      opacity: 0;
+      transition: opacity 200ms var(--spring);
+    }
+
+    .thumb-wrap:hover .thumb-zoom-hint {
+      opacity: 1;
+    }
+
+    .card-title-col {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .card-badges {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 5px;
+      margin-bottom: 5px;
+    }
+
+    .tag-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 2px 8px;
+      border-radius: 9999px;
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.01em;
+      background: rgba(20, 20, 22, 0.055);
+      color: var(--ink-secondary);
+    }
+
+    .tag-pill.cat-public {
+      background: rgba(20, 20, 22, 0.08);
+      color: var(--ink);
+    }
+
+    .tag-pill.cat-private {
+      background: rgba(120, 113, 108, 0.12);
+      color: #44403C;
+    }
+
+    .tag-pill.cat-py {
+      background: rgba(14, 116, 144, 0.10);
+      color: #155E75;
+    }
+
+    .tag-pill.sample-tag {
+      background: rgba(217, 119, 6, 0.10);
+      color: var(--warn-amber-text);
+    }
+
+    .card-title {
+      font-size: 15.5px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      color: var(--ink);
+      line-height: 1.3;
+      word-break: break-word;
+    }
+
+    .card-sub-meta {
+      margin-top: 4px;
+      font-size: 12px;
+      color: var(--ink-muted);
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .card-top-actions {
+      display: flex;
+      align-items: center;
+      gap: 2px;
+      flex-shrink: 0;
+    }
+
+    .mini-icon-btn {
+      width: 28px;
+      height: 28px;
+      border-radius: 8px;
+      border: none;
+      background: transparent;
+      color: var(--ink-muted);
+      display: grid;
+      place-items: center;
+      cursor: pointer;
+      transition: background-color 180ms var(--spring), color 180ms var(--spring), transform 180ms var(--spring);
+    }
+
+    .mini-icon-btn:hover {
+      background: rgba(20, 20, 22, 0.055);
+      color: var(--ink);
+    }
+
+    .mini-icon-btn:active {
+      transform: scale(0.94);
+    }
+
+    .mini-icon-btn.danger:hover {
+      background: var(--warn-crimson-bg);
+      color: var(--warn-crimson-text);
+    }
+
+    /* Interactive Production Progress Row */
+    .progress-strip {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 6px;
+    }
+
+    .prog-toggle {
+      border: none;
+      border-radius: 12px;
+      padding: 8px 8px;
+      background: var(--surface-soft);
+      box-shadow: 0 0 0 1px var(--hairline);
+      cursor: pointer;
+      text-align: left;
+      font-family: inherit;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      transition: transform 180ms var(--spring), background-color 200ms var(--spring), box-shadow 200ms var(--spring);
+    }
+
+    .prog-toggle:hover {
+      background: #F1F1EE;
+    }
+
+    .prog-toggle:active {
+      transform: scale(0.97);
+    }
+
+    .prog-toggle.is-done {
+      background: var(--ok-bg);
+      box-shadow: 0 0 0 1px var(--ok-ring);
+    }
+
+    .prog-label {
+      font-size: 10.5px;
+      color: var(--ink-muted);
+      font-weight: 500;
+    }
+
+    .prog-toggle.is-done .prog-label {
+      color: #047857;
+    }
+
+    .prog-val {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--ink);
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .prog-toggle.is-done .prog-val {
+      color: var(--ok-text);
+    }
+
+    /* Dual DDL & Payment Track */
+    .ddl-panel {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .ddl-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 10px 12px;
+      border-radius: 13px;
+      background: var(--surface-soft);
+      box-shadow: 0 0 0 1px var(--hairline);
+    }
+
+    .ddl-row.sev-amber {
+      background: var(--warn-amber-bg);
+      box-shadow: 0 0 0 1px var(--warn-amber-ring);
+    }
+
+    .ddl-row.sev-orange {
+      background: var(--warn-orange-bg);
+      box-shadow: 0 0 0 1px var(--warn-orange-ring);
+    }
+
+    .ddl-row.sev-crimson {
+      background: var(--warn-crimson-bg);
+      box-shadow: 0 0 0 1px var(--warn-crimson-ring);
+    }
+
+    .ddl-row.sev-done {
+      background: var(--surface-soft);
+      box-shadow: 0 0 0 1px var(--hairline);
+    }
+
+    .ddl-left {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      min-width: 0;
+    }
+
+    .check-circle {
+      width: 20px;
+      height: 20px;
+      border-radius: 50%;
+      border: 1.5px solid var(--hairline-strong);
+      background: #FFFFFF;
+      color: transparent;
+      display: grid;
+      place-items: center;
+      cursor: pointer;
+      flex-shrink: 0;
+      transition: transform 180ms var(--spring), background-color 200ms var(--spring), border-color 200ms var(--spring);
+    }
+
+    .check-circle:active {
+      transform: scale(0.9);
+    }
+
+    .check-circle.checked {
+      background: var(--ink);
+      border-color: var(--ink);
+      color: #FFFFFF;
+    }
+
+    .ddl-info {
+      min-width: 0;
+    }
+
+    .ddl-title-line {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--ink);
+    }
+
+    .ddl-date-line {
+      font-size: 11.5px;
+      color: var(--ink-secondary);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      margin-top: 1px;
+    }
+
+    .ddl-right {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
+    .countdown-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 3px 9px;
+      border-radius: 9999px;
+      font-size: 11.5px;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+      background: rgba(20, 20, 22, 0.06);
+      color: var(--ink-secondary);
+      white-space: nowrap;
+    }
+
+    .countdown-badge.sev-amber {
+      background: rgba(255, 255, 255, 0.72);
+      color: var(--warn-amber-text);
+      box-shadow: 0 0 0 1px var(--warn-amber-ring);
+    }
+
+    .countdown-badge.sev-orange {
+      background: rgba(255, 255, 255, 0.72);
+      color: var(--warn-orange-text);
+      box-shadow: 0 0 0 1px var(--warn-orange-ring);
+    }
+
+    .countdown-badge.sev-crimson {
+      background: rgba(255, 255, 255, 0.78);
+      color: var(--warn-crimson-text);
+      box-shadow: 0 0 0 1px var(--warn-crimson-ring);
+    }
+
+    .countdown-badge.sev-done {
+      background: var(--ok-bg);
+      color: var(--ok-text);
+      box-shadow: 0 0 0 1px var(--ok-ring);
+    }
+
+    .pulse-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: #E11D48;
+      animation: pulseDot 1.9s var(--spring) infinite;
+    }
+
+    @keyframes pulseDot {
+      0%, 100% {
+        opacity: 1;
+        transform: scale(1);
+      }
+      50% {
+        opacity: 0.35;
+        transform: scale(0.75);
+      }
+    }
+
+    /* Card Footer & Error-Proof Submission Zone */
+    .submit-zone {
+      padding-top: 12px;
+      border-top: 1px solid var(--hairline);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .submit-zone-label {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 11px;
+      color: var(--ink-muted);
+      font-weight: 500;
+      gap: 8px;
+    }
+
+    .submit-actions {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 7px;
+    }
+
+    .act-btn {
+      height: 32px;
+      padding: 0 11px;
+      border-radius: 10px;
+      border: none;
+      background: var(--surface-soft);
+      box-shadow: 0 0 0 1px var(--hairline);
+      color: var(--ink);
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      text-decoration: none;
+      transition: transform 180ms var(--spring), background-color 180ms var(--spring);
+      white-space: nowrap;
+    }
+
+    .act-btn:hover {
+      background: #ECECE9;
+    }
+
+    .act-btn:active {
+      transform: scale(0.97);
+    }
+
+    .act-btn.primary-act {
+      background: var(--ink);
+      color: #FFFFFF;
+      box-shadow: 0 4px 12px -4px rgba(20, 20, 22, 0.32);
+    }
+
+    .act-btn.primary-act:hover {
+      opacity: 0.92;
+      background: var(--ink);
+    }
+
+    .act-btn.accent-group {
+      background: rgba(14, 116, 144, 0.10);
+      color: #155E75;
+      box-shadow: 0 0 0 1px rgba(14, 116, 144, 0.22);
+    }
+
+    .act-btn.accent-group:hover {
+      background: rgba(14, 116, 144, 0.16);
+    }
+
+    .act-btn.danger-act {
+      background: var(--warn-crimson-bg);
+      color: var(--warn-crimson-text);
+      box-shadow: 0 0 0 1px var(--warn-crimson-ring);
+    }
+
+    .act-btn.danger-act:hover {
+      background: rgba(225, 29, 72, 0.16);
+    }
+
+    .act-btn.disabled-soft {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    /* Multi-Email Split Action Button + Dropdown */
+    .split-mail-wrap {
+      position: relative;
+      display: inline-flex;
+      align-items: stretch;
+      border-radius: 10px;
+      background: var(--ink);
+      box-shadow: 0 4px 12px -4px rgba(20, 20, 22, 0.32);
+    }
+
+    .split-mail-main {
+      height: 32px;
+      padding: 0 10px 0 11px;
+      border: none;
+      border-radius: 10px 0 0 10px;
+      background: transparent;
+      color: #FFFFFF;
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      white-space: nowrap;
+      transition: opacity 180ms var(--spring), transform 180ms var(--spring);
+    }
+
+    .split-mail-main:hover {
+      opacity: 0.9;
+    }
+
+    .split-mail-main:active {
+      transform: scale(0.98);
+    }
+
+    .split-mail-divider {
+      width: 1px;
+      background: rgba(255, 255, 255, 0.18);
+      margin: 6px 0;
+    }
+
+    .split-mail-caret {
+      width: 28px;
+      height: 32px;
+      border: none;
+      border-radius: 0 10px 10px 0;
+      background: transparent;
+      color: rgba(255, 255, 255, 0.85);
+      display: grid;
+      place-items: center;
+      cursor: pointer;
+      transition: background-color 180ms var(--spring), transform 180ms var(--spring);
+    }
+
+    .split-mail-caret:hover {
+      background: rgba(255, 255, 255, 0.12);
+      color: #FFFFFF;
+    }
+
+    .split-mail-caret:active {
+      transform: scale(0.94);
+    }
+
+    .mail-dropdown-menu {
+      position: absolute;
+      left: 0;
+      top: calc(100% + 6px);
+      min-width: 184px;
+      padding: 5px;
+      border-radius: 14px;
+      background: #FFFFFF;
+      box-shadow: var(--dropdown-shadow);
+      z-index: 40;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      opacity: 0;
+      transform: translateY(-4px) scale(0.97);
+      pointer-events: none;
+      transition: opacity 200ms var(--spring), transform 220ms var(--spring);
+    }
+
+    .mail-dropdown-menu.open {
+      opacity: 1;
+      transform: translateY(0) scale(1);
+      pointer-events: auto;
+    }
+
+    .mail-dropdown-item {
+      width: 100%;
+      padding: 7px 10px;
+      border: none;
+      border-radius: 9px;
+      background: transparent;
+      color: var(--ink);
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: 500;
+      text-align: left;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      transition: background-color 160ms var(--spring), transform 160ms var(--spring);
+    }
+
+    .mail-dropdown-item:hover {
+      background: var(--surface-soft);
+    }
+
+    .mail-dropdown-item:active {
+      transform: scale(0.98);
+    }
+
+    .mail-dropdown-item .default-tag {
+      font-size: 10px;
+      padding: 1px 6px;
+      border-radius: 9999px;
+      background: rgba(20, 20, 22, 0.06);
+      color: var(--ink-muted);
+      font-weight: 600;
+    }
+
+    .card-utility-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      padding-top: 2px;
+    }
+
+    /* Empty State */
+    .empty-state {
+      grid-column: 1 / -1;
+      padding: 48px 20px;
+      text-align: center;
+    }
+
+    .empty-icon {
+      width: 48px;
+      height: 48px;
+      border-radius: 16px;
+      background: var(--surface-soft);
+      box-shadow: 0 0 0 1px var(--hairline);
+      display: grid;
+      place-items: center;
+      margin: 0 auto 14px;
+      color: var(--ink-muted);
+    }
+
+    .empty-title {
+      font-size: 15px;
+      font-weight: 600;
+      color: var(--ink);
+      margin-bottom: 6px;
+    }
+
+    .empty-desc {
+      font-size: 13px;
+      color: var(--ink-muted);
+      margin-bottom: 18px;
+    }
+
+    /* Modals & Lightbox (Double-Bezel + Scrim Blur) */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 100;
+      background: rgba(20, 20, 22, 0.36);
+      -webkit-backdrop-filter: blur(12px);
+      backdrop-filter: blur(12px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 18px;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 280ms var(--spring);
+    }
+
+    .modal-backdrop.open {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    .modal-shell {
+      width: 100%;
+      max-width: 640px;
+      max-height: calc(100dvh - 36px);
+      display: flex;
+      flex-direction: column;
+      background: rgba(244, 244, 242, 0.92);
+      box-shadow: var(--modal-shadow), 0 0 0 1px rgba(255, 255, 255, 0.4);
+      padding: 6px;
+      border-radius: 26px;
+      transform: scale(0.95) translateY(8px);
+      opacity: 0;
+      transition: transform 300ms var(--spring), opacity 260ms var(--spring);
+    }
+
+    .modal-backdrop.open .modal-shell {
+      transform: scale(1) translateY(0);
+      opacity: 1;
+    }
+
+    .modal-shell.modal-wide {
+      max-width: 820px;
+    }
+
+    .modal-shell.modal-narrow {
+      max-width: 460px;
+    }
+
+    .modal-core {
+      background: #FFFFFF;
+      border-radius: 20px;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.95);
+      display: flex;
+      flex-direction: column;
+      max-height: calc(100dvh - 48px);
+      overflow: hidden;
+    }
+
+    .modal-header {
+      padding: 18px 22px 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid var(--hairline);
+      flex-shrink: 0;
+    }
+
+    .modal-title {
+      font-size: 16px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      color: var(--ink);
+    }
+
+    .modal-sub {
+      font-size: 12px;
+      color: var(--ink-muted);
+      margin-top: 2px;
+    }
+
+    .modal-body {
+      padding: 18px 22px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .modal-footer {
+      padding: 14px 22px;
+      border-top: 1px solid var(--hairline);
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 10px;
+      background: var(--surface-soft);
+      flex-shrink: 0;
+    }
+
+    /* Form Controls */
+    .form-section {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      padding: 14px 16px;
+      border-radius: 16px;
+      background: var(--surface-soft);
+      box-shadow: 0 0 0 1px var(--hairline);
+    }
+
+    .form-section-title {
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+      color: var(--ink-secondary);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .form-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+    }
+
+    .form-grid-3 {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 10px;
+    }
+
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .field.span-2 {
+      grid-column: span 2;
+    }
+
+    .field label {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--ink-secondary);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .field-hint {
+      font-size: 11px;
+      font-weight: 400;
+      color: var(--ink-muted);
+    }
+
+    .field-hint-alert {
+      font-size: 11.5px;
+      font-weight: 600;
+      color: var(--warn-crimson-text);
+    }
+
+    .input, .select, .textarea {
+      width: 100%;
+      border: none;
+      border-radius: 11px;
+      background: #FFFFFF;
+      box-shadow: 0 0 0 1px var(--hairline-strong);
+      padding: 9px 12px;
+      font-family: inherit;
+      font-size: 13px;
+      color: var(--ink);
+      outline: none;
+      transition: box-shadow 200ms var(--spring);
+    }
+
+    .input:focus, .select:focus, .textarea:focus {
+      box-shadow: 0 0 0 1.5px var(--ink);
+    }
+
+    .textarea {
+      resize: vertical;
+      min-height: 82px;
+      line-height: 1.5;
+    }
+
+    .token-input-wrap {
+      position: relative;
+      display: flex;
+      align-items: center;
+    }
+
+    .token-input-wrap .input {
+      padding-right: 40px;
+    }
+
+    .token-eye-btn {
+      position: absolute;
+      right: 6px;
+      width: 28px;
+      height: 28px;
+      border-radius: 8px;
+      border: none;
+      background: transparent;
+      color: var(--ink-muted);
+      display: grid;
+      place-items: center;
+      cursor: pointer;
+    }
+
+    .token-eye-btn:hover {
+      background: rgba(20, 20, 22, 0.05);
+      color: var(--ink);
+    }
+
+    .radio-pills {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 6px;
+    }
+
+    .radio-pills.cols-2 {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .radio-pill-btn {
+      height: 36px;
+      border-radius: 11px;
+      border: none;
+      background: #FFFFFF;
+      box-shadow: 0 0 0 1px var(--hairline-strong);
+      font-family: inherit;
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--ink-secondary);
+      cursor: pointer;
+      transition: transform 180ms var(--spring), background-color 180ms var(--spring), color 180ms var(--spring);
+    }
+
+    .radio-pill-btn:active {
+      transform: scale(0.97);
+    }
+
+    .radio-pill-btn.selected {
+      background: var(--ink);
+      color: #FFFFFF;
+      box-shadow: 0 4px 12px -4px rgba(20, 20, 22, 0.35);
+    }
+
+    .checkbox-row {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--ink);
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .checkbox-row input[type="checkbox"] {
+      width: 16px;
+      height: 16px;
+      accent-color: var(--ink);
+      cursor: pointer;
+    }
+
+    /* Image Upload Dropzone */
+    .upload-row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .upload-preview {
+      width: 60px;
+      height: 60px;
+      border-radius: 12px;
+      background: #FFFFFF;
+      box-shadow: 0 0 0 1px var(--hairline-strong);
+      overflow: hidden;
+      display: grid;
+      place-items: center;
+      color: var(--ink-muted);
+      flex-shrink: 0;
+    }
+
+    .upload-preview img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+
+    .upload-controls {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      flex: 1;
+      min-width: 0;
+    }
+
+    .upload-btns {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .btn-ghost {
+      height: 36px;
+      padding: 0 14px;
+      border-radius: 9999px;
+      border: none;
+      background: transparent;
+      box-shadow: 0 0 0 1px var(--hairline-strong);
+      color: var(--ink-secondary);
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background-color 180ms var(--spring), transform 180ms var(--spring);
+    }
+
+    .btn-ghost:hover {
+      background: rgba(20, 20, 22, 0.05);
+      color: var(--ink);
+    }
+
+    .btn-ghost:active {
+      transform: scale(0.97);
+    }
+
+    /* Settings Tabs & Rule List */
+    .modal-tabs {
+      display: flex;
+      gap: 6px;
+      padding: 4px;
+      border-radius: 12px;
+      background: rgba(20, 20, 22, 0.05);
+      width: fit-content;
+      flex-wrap: wrap;
+    }
+
+    .modal-tab {
+      padding: 6px 14px;
+      border-radius: 9px;
+      border: none;
+      background: transparent;
+      font-family: inherit;
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--ink-secondary);
+      cursor: pointer;
+      transition: background-color 200ms var(--spring), color 200ms var(--spring);
+    }
+
+    .modal-tab.active {
+      background: #FFFFFF;
+      color: var(--ink);
+      box-shadow: 0 2px 6px rgba(20, 20, 22, 0.08);
+    }
+
+    .rules-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .rule-item {
+      padding: 13px 15px;
+      border-radius: 14px;
+      background: var(--surface-soft);
+      box-shadow: 0 0 0 1px var(--hairline);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .rule-info {
+      min-width: 0;
+      flex: 1;
+    }
+
+    .rule-head {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-bottom: 4px;
+    }
+
+    .rule-name {
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--ink);
+    }
+
+    .rule-desc {
+      font-size: 12px;
+      color: var(--ink-muted);
+      word-break: break-all;
+    }
+
+    .var-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+      margin-top: 2px;
+    }
+
+    .var-chip {
+      padding: 2px 7px;
+      border-radius: 6px;
+      background: rgba(20, 20, 22, 0.06);
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--ink-secondary);
+      cursor: pointer;
+      border: none;
+      transition: background-color 160ms var(--spring);
+    }
+
+    .var-chip:hover {
+      background: rgba(20, 20, 22, 0.12);
+      color: var(--ink);
+    }
+
+    /* Cloud Sync Panel & Conflict Cards */
+    .sync-summary-box {
+      padding: 13px 15px;
+      border-radius: 14px;
+      background: #FFFFFF;
+      box-shadow: 0 0 0 1px var(--hairline);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+
+    .sync-actions-bar {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+      padding-top: 4px;
+    }
+
+    .conflict-compare {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+    }
+
+    .conflict-card {
+      padding: 14px;
+      border-radius: 14px;
+      background: var(--surface-soft);
+      box-shadow: 0 0 0 1px var(--hairline);
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .conflict-card-title {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--ink);
+    }
+
+    .conflict-card-meta {
+      font-size: 12px;
+      color: var(--ink-secondary);
+      line-height: 1.5;
+    }
+
+    /* Lightbox & QR Modal Content */
+    .lightbox-img-box {
+      border-radius: 16px;
+      background: var(--surface-soft);
+      box-shadow: 0 0 0 1px var(--hairline);
+      padding: 14px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 220px;
+    }
+
+    .lightbox-img-box img {
+      max-width: 100%;
+      max-height: 64dvh;
+      border-radius: 12px;
+      object-fit: contain;
+      display: block;
+    }
+
+    .qr-meta-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 12px 14px;
+      border-radius: 13px;
+      background: var(--surface-soft);
+      box-shadow: 0 0 0 1px var(--hairline);
+      gap: 10px;
+    }
+
+    /* Toast Notification (Blurred Pill) */
+    .toast-stack {
+      position: fixed;
+      bottom: 24px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 200;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+      pointer-events: none;
+    }
+
+    .toast-pill {
+      pointer-events: auto;
+      padding: 10px 16px;
+      border-radius: 9999px;
+      background: rgba(20, 20, 22, 0.88);
+      -webkit-backdrop-filter: blur(18px);
+      backdrop-filter: blur(18px);
+      color: #FFFFFF;
+      font-size: 13px;
+      font-weight: 500;
+      box-shadow: 0 14px 32px -8px rgba(20, 20, 22, 0.35), 0 0 0 1px rgba(255, 255, 255, 0.12);
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      transform: translateY(14px) scale(0.96);
+      opacity: 0;
+      transition: transform 280ms var(--spring), opacity 240ms var(--spring);
+      max-width: 92vw;
+    }
+
+    .toast-pill.show {
+      transform: translateY(0) scale(1);
+      opacity: 1;
+    }
+
+    .toast-pill.toast-error {
+      background: rgba(159, 18, 57, 0.92);
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    /* Responsive Breakpoints */
+    @media (max-width: 1120px) {
+      .cards-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+      .bento-hero {
+        grid-column: span 12;
+      }
+      .bento-kpi {
+        grid-column: span 12;
+      }
+      .island-tool-label {
+        display: none;
+      }
+    }
+
+    @media (max-width: 767px) {
+      .island-wrap {
+        top: 10px;
+        padding: 0 10px;
+      }
+      .island-nav {
+        width: 100%;
+        max-width: 100%;
+        padding: 6px 8px;
+        gap: 6px;
+        flex-wrap: wrap;
+        border-radius: 22px;
+        justify-content: space-between;
+      }
+      .brand-sub, .nav-divider {
+        display: none;
+      }
+      .seg-control {
+        order: 3;
+        width: 100%;
+        grid-template-columns: repeat(3, 1fr);
+      }
+      .seg-indicator {
+        width: calc((100% - 6px) / 3);
+      }
+      .app-container {
+        padding: 16px 14px 0;
+      }
+      .bento-kpi {
+        grid-template-columns: 1fr;
+        gap: 12px;
+      }
+      .cards-grid {
+        grid-template-columns: 1fr;
+        gap: 16px;
+      }
+      .search-box {
+        width: 100%;
+      }
+      .form-grid, .form-grid-3, .conflict-compare {
+        grid-template-columns: 1fr;
+      }
+      .field.span-2 {
+        grid-column: span 1;
+      }
+      .modal-body {
+        padding: 14px 16px;
+      }
+      .modal-header, .modal-footer {
+        padding: 14px 16px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="film-grain" aria-hidden="true"></div>
+
+  <!-- Detached Fluid Island Floating Navigation -->
+  <header class="island-wrap">
+    <nav class="island-nav" aria-label="主导航">
+      <div class="brand-mark">
+        <div class="brand-dot" aria-hidden="true">
+          <svg class="ico ico-sm" viewBox="0 0 24 24">
+            <rect x="3.5" y="4.5" width="17" height="15" rx="3" />
+            <path d="M8 9.5h8M8 14h5" />
+          </svg>
+        </div>
+        <div class="brand-text">
+          <span class="brand-title">拼车</span>
+          <span class="brand-sub" id="userBadgeSub">本地保存 · 无需登录</span>
+        </div>
+      </div>
+
+      <div class="nav-divider"></div>
+
+      <div class="seg-control" role="tablist" aria-label="订单视图切换">
+        <div class="seg-indicator" id="segIndicator"></div>
+        <button type="button" class="seg-btn active" data-view="all" role="tab" aria-selected="true">
+          全部 <span class="seg-count tabular" id="cntAll">0</span>
+        </button>
+        <button type="button" class="seg-btn" data-view="submit" role="tab" aria-selected="false">
+          待交稿 <span class="seg-count tabular" id="cntSubmit">0</span>
+        </button>
+        <button type="button" class="seg-btn" data-view="pay" role="tab" aria-selected="false">
+          待交肾 <span class="seg-count tabular" id="cntPay">0</span>
+        </button>
+      </div>
+
+      <div class="nav-divider"></div>
+
+      <div class="island-tools">
+        <button type="button" class="sync-pill-btn" id="btnSyncStatus" title="当前为本地模式，点击可配置云同步">
+          <span id="syncStatusIcon" aria-hidden="true">
+            <svg class="ico ico-sm" viewBox="0 0 24 24">
+              <path d="M7.5 18.5h9.25a4.25 4.25 0 0 0 .6-8.46A5.75 5.75 0 0 0 6.2 8.9 4 4 0 0 0 7.5 18.5Z" />
+            </svg>
+          </span>
+          <span id="syncStatusLabel">本地模式</span>
+        </button>
+
+        <button type="button" class="icon-pill-btn" id="btnExportAllIcs" title="导出全部未完成 DDL 到苹果日历 (.ics)">
+          <svg class="ico" viewBox="0 0 24 24">
+            <rect x="3.5" y="5" width="17" height="15.5" rx="2.5" />
+            <path d="M8 3.5v3M16 3.5v3M3.5 9.5h17M12 13v4.5M9.75 15.25 12 17.5l2.25-2.25" />
+          </svg>
+          <span class="island-tool-label">导日历</span>
+        </button>
+        <button type="button" class="icon-pill-btn icon-only" id="btnBackupJson" title="导出数据备份 (.json)">
+          <svg class="ico" viewBox="0 0 24 24">
+            <path d="M12 4v11m0 0-3.5-3.5M12 15l3.5-3.5M5 18.5h14" />
+          </svg>
+        </button>
+        <button type="button" class="icon-pill-btn icon-only" id="btnRestoreJson" title="恢复备份 (.json)">
+          <svg class="ico" viewBox="0 0 24 24">
+            <path d="M12 15V4m0 0L8.5 7.5M12 4l3.5 3.5M5 18.5h14" />
+          </svg>
+        </button>
+        <button type="button" class="icon-pill-btn icon-only" id="btnOpenSettings" title="全局设置、厂商规则与云端同步">
+          <svg class="ico" viewBox="0 0 24 24">
+            <circle cx="12" cy="12" r="3" />
+            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.01a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h.01a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.01a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z" />
+          </svg>
+        </button>
+      </div>
+
+      <button type="button" class="btn-primary-nested" id="btnNewOrder">
+        <span>登记新车</span>
+        <span class="icon-well" aria-hidden="true">
+          <svg class="ico ico-sm" viewBox="0 0 24 24">
+            <path d="M12 5v14M5 12h14" />
+          </svg>
+        </span>
+      </button>
+    </nav>
+  </header>
+
+  <input type="file" id="restoreFileInput" accept="application/json,.json" class="hidden" />
+
+  <main class="app-container">
+    <!-- Asymmetrical Bento Summary Header -->
+    <section class="bento-grid" aria-label="关键进度概览">
+      <div class="bezel-shell bento-hero">
+        <div class="bezel-core" id="heroDeadlineCard">
+          <!-- Populated by JS -->
+        </div>
+      </div>
+
+      <div class="bento-kpi">
+        <div class="bezel-shell kpi-card">
+          <div class="bezel-core">
+            <div class="kpi-head">
+              <span>待交稿车次</span>
+              <span class="kpi-icon-box">
+                <svg class="ico ico-sm" viewBox="0 0 24 24">
+                  <path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z" />
+                </svg>
+              </span>
+            </div>
+            <div>
+              <div class="kpi-val tabular" id="kpiPendingSubmit">0</div>
+              <div class="kpi-sub tabular" id="kpiUrgentSubmit">7天内临期 0 车</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="bezel-shell kpi-card">
+          <div class="bezel-core">
+            <div class="kpi-head">
+              <span>待交肾订单</span>
+              <span class="kpi-icon-box">
+                <svg class="ico ico-sm" viewBox="0 0 24 24">
+                  <rect x="3.5" y="5.5" width="17" height="13" rx="2.5" />
+                  <path d="M3.5 10h17M7.5 14.5h3" />
+                </svg>
+              </span>
+            </div>
+            <div>
+              <div class="kpi-val tabular" id="kpiPendingPay">0</div>
+              <div class="kpi-sub tabular" id="kpiUnpaidAmount">待付 ¥0.00</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="bezel-shell kpi-card">
+          <div class="bezel-core">
+            <div class="kpi-head">
+              <span>累计拼车投入</span>
+              <span class="kpi-icon-box">
+                <svg class="ico ico-sm" viewBox="0 0 24 24">
+                  <path d="M12 3v18M16.5 7.5c0-1.66-2.01-3-4.5-3s-4.5 1.34-4.5 3 2.01 3 4.5 3 4.5 1.34 4.5 3-2.01 3-4.5 3-4.5-1.34-4.5-3" />
+                </svg>
+              </span>
+            </div>
+            <div>
+              <div class="kpi-val tabular" id="kpiTotalAmount">¥0</div>
+              <div class="kpi-sub tabular" id="kpiTotalCount">共 0 个在途/完成订单</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Category Filter & Search Toolbar -->
+    <section class="toolbar-row" aria-label="筛选与搜索">
+      <div class="filter-pills" id="categoryPills">
+        <button type="button" class="chip-btn active" data-cat="all">全部类型</button>
+        <button type="button" class="chip-btn" data-cat="公车">公车</button>
+        <button type="button" class="chip-btn" data-cat="私家车">私家车</button>
+        <button type="button" class="chip-btn" data-cat="PY车">PY车</button>
+        <button type="button" class="chip-btn demo-clear hidden" id="btnClearSamples">
+          <svg class="ico ico-sm" viewBox="0 0 24 24">
+            <path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4.5A1.5 1.5 0 0 1 10.5 3h3A1.5 1.5 0 0 1 15 4.5V7" />
+          </svg>
+          清空示例
+        </button>
+      </div>
+
+      <div class="search-box">
+        <svg class="ico ico-sm" viewBox="0 0 24 24">
+          <circle cx="11" cy="11" r="7" />
+          <path d="m20 20-3.5-3.5" />
+        </svg>
+        <input type="text" class="search-input" id="searchInput" placeholder="搜车名、厂商、私家车名、QQ群号…" autocomplete="off" />
+        <button type="button" class="search-clear hidden" id="btnClearSearch" aria-label="清除搜索">
+          <svg class="ico ico-sm" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12" /></svg>
+        </button>
+      </div>
+    </section>
+
+    <!-- Main Order Cards Workspace -->
+    <section class="cards-grid" id="ordersGrid" aria-live="polite"></section>
+  </main>
+
+  <!-- Modal 1: Create / Edit Order -->
+  <div class="modal-backdrop" id="orderModal" role="dialog" aria-modal="true" aria-labelledby="orderModalTitle">
+    <div class="modal-shell">
+      <div class="modal-core">
+        <div class="modal-header">
+          <div>
+            <h2 class="modal-title" id="orderModalTitle">登记新车</h2>
+            <p class="modal-sub">按分类自动联动厂商规则、立肾状态与长期肾码</p>
+          </div>
+          <button type="button" class="mini-icon-btn" data-close="orderModal" aria-label="关闭">
+            <svg class="ico" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12" /></svg>
+          </button>
+        </div>
+
+        <form id="orderForm" class="modal-body">
+          <input type="hidden" id="orderId" />
+
+          <!-- Category & Rule Linkage -->
+          <div class="form-section">
+            <div class="form-section-title">
+              <span>1. 分类与厂商联动</span>
+              <span class="field-hint" id="ruleLinkHint">自动继承规则设置</span>
+            </div>
+
+            <div class="radio-pills" id="orderCatSelector">
+              <button type="button" class="radio-pill-btn selected" data-val="公车">公车</button>
+              <button type="button" class="radio-pill-btn" data-val="私家车">私家车</button>
+              <button type="button" class="radio-pill-btn" data-val="PY车">PY车</button>
+            </div>
+
+            <div class="form-grid">
+              <div class="field" id="vendorRuleField">
+                <label for="orderRuleSelect">厂商 / 预设规则</label>
+                <select id="orderRuleSelect" class="select"></select>
+              </div>
+
+              <div class="field hidden" id="customVendorField">
+                <label for="orderCustomVendor">自定义厂商名</label>
+                <input type="text" id="orderCustomVendor" class="input" placeholder="如：某某印厂" />
+              </div>
+
+              <div class="field hidden" id="privateNameField">
+                <label for="orderPrivateName" id="privateNameLabel">私家车名称</label>
+                <input type="text" id="orderPrivateName" class="input" placeholder="填写车头/私家车名" />
+              </div>
+
+              <div class="field">
+                <label for="orderQqGroup">QQ 群号 <span class="field-hint">用于模板与一键复制</span></label>
+                <input type="text" id="orderQqGroup" class="input mono" placeholder="如：892410332" />
+              </div>
+            </div>
+          </div>
+
+          <!-- Basic Info & Push Image (Structured 3-Field Entry) -->
+          <div class="form-section">
+            <div class="form-section-title"><span>2. 制品信息与推车图</span></div>
+            <div class="form-grid">
+              <div class="field">
+                <label for="orderCarNo">车号 <span class="field-hint">选填</span></label>
+                <input type="text" id="orderCarNo" class="input mono" placeholder="如：21405 / 261015" />
+              </div>
+
+              <div class="field">
+                <label for="orderSlots">数量 / 几图几坑 <span class="field-hint">选填</span></label>
+                <input type="text" id="orderSlots" class="input" placeholder="如：两图四坑、2坑图1" />
+              </div>
+
+              <div class="field span-2">
+                <label for="orderCraft">制品 & 工艺 *</label>
+                <input type="text" id="orderCraft" class="input" placeholder="如：小方邮票单烫、双闪色纸" required />
+              </div>
+
+              <div class="field span-2">
+                <label>推车图 <span class="field-hint">卡片点击可放大</span></label>
+                <div class="upload-row">
+                  <div class="upload-preview" id="orderPushPreview">
+                    <svg class="ico" viewBox="0 0 24 24">
+                      <rect x="3.5" y="4.5" width="17" height="15" rx="2.5" />
+                      <circle cx="9" cy="10" r="1.5" />
+                      <path d="m20.5 15.5-5-4.5L6 19.5" />
+                    </svg>
+                  </div>
+                  <div class="upload-controls">
+                    <div class="upload-btns">
+                      <label class="act-btn" style="cursor:pointer;">
+                        <svg class="ico ico-sm" viewBox="0 0 24 24"><path d="M12 16V5m0 0-4 4m4-4 4 4M4.5 19h15" /></svg>
+                        上传高清推车图
+                        <input type="file" id="orderPushInput" accept="image/*" class="hidden" />
+                      </label>
+                      <button type="button" class="act-btn hidden" id="btnRemovePushImg">清除图片</button>
+                    </div>
+                    <span class="field-hint">支持 JPG / PNG / WebP（担心丢失数据记得定期点顶部导出备份）</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Delivery Method & Optional Link -->
+          <div class="form-section">
+            <div class="form-section-title"><span>3. 交稿方式与进度</span></div>
+            <div class="form-grid">
+              <div class="field">
+                <label for="orderDeliveryMethod">交稿方式</label>
+                <select id="orderDeliveryMethod" class="select">
+                  <option value="email">固定邮箱交稿</option>
+                  <option value="group">群内链接交稿</option>
+                </select>
+              </div>
+              <div class="field" id="submitLinkField">
+                <label for="orderSubmitLink">群内交稿链接 <span class="field-hint">选填，支持直达外链</span></label>
+                <input type="url" id="orderSubmitLink" class="input" placeholder="https://..." />
+              </div>
+            </div>
+
+            <div class="form-grid-3">
+              <div class="field">
+                <label for="orderArtReady">柄图出稿了吗？</label>
+                <select id="orderArtReady" class="select">
+                  <option value="0">否 · 等待中</option>
+                  <option value="1">是 · 已出稿</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="orderDesignBy">美工谁做？</label>
+                <select id="orderDesignBy" class="select">
+                  <option value="self">自己手搓中</option>
+                  <option value="artist">找美工</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="orderDesignDone">美工做完了吗？</label>
+                <select id="orderDesignDone" class="select">
+                  <option value="0">否 · 制作中</option>
+                  <option value="1">是 · 已完成</option>
+                </select>
+              </div>
+            </div>
+          </div>
+
+          <!-- Dual DDL & Payment -->
+          <div class="form-section">
+            <div class="form-section-title"><span>4. 双线 DDL 与交肾管理</span></div>
+            <div class="form-grid">
+              <div class="field">
+                <label for="orderSubmitDDL">交稿 DDL</label>
+                <input type="date" id="orderSubmitDDL" class="input tabular" />
+              </div>
+              <div class="field" style="justify-content:flex-end; padding-bottom:6px;">
+                <label class="checkbox-row">
+                  <input type="checkbox" id="orderSubmitted" />
+                  <span>已交稿（解除交稿预警）</span>
+                </label>
+              </div>
+
+              <div class="field">
+                <label for="orderAmount">交肾金额 (¥)</label>
+                <input type="number" step="0.01" min="0" id="orderAmount" class="input tabular" placeholder="0.00" />
+              </div>
+              <div class="field">
+                <label for="orderPayType">款项类型</label>
+                <select id="orderPayType" class="select">
+                  <option value="全款">全款</option>
+                  <option value="定金">定金</option>
+                  <option value="尾款">尾款</option>
+                </select>
+              </div>
+
+              <div class="field">
+                <label>付款状态</label>
+                <div class="radio-pills cols-2" id="orderPaidSelector">
+                  <button type="button" class="radio-pill-btn selected" data-val="0">未付</button>
+                  <button type="button" class="radio-pill-btn" data-val="1">已付</button>
+                </div>
+              </div>
+              <div class="field" id="orderPayDDLField">
+                <label for="orderPayDDL">交肾 DDL <span class="field-hint">未付时必填</span></label>
+                <input type="date" id="orderPayDDL" class="input tabular" />
+              </div>
+            </div>
+
+            <!-- Exclusive QR Upload -->
+            <div class="field" id="orderQrField" style="margin-top:4px;">
+              <label>
+                <span>本车专属肾码 <span class="field-hint" id="orderQrStatusHint">若厂商规则有长期肾码将自动调用</span></span>
+              </label>
+              <div class="upload-row">
+                <div class="upload-preview" id="orderQrPreview">
+                  <svg class="ico" viewBox="0 0 24 24">
+                    <rect x="4" y="4" width="6" height="6" rx="1" />
+                    <rect x="14" y="4" width="6" height="6" rx="1" />
+                    <rect x="4" y="14" width="6" height="6" rx="1" />
+                    <path d="M14 14h2v2h-2zM18 14h2v2h-2zM16 16h2v2h-2zM14 18h2v2h-2zM18 18h2v2h-2z" />
+                  </svg>
+                </div>
+                <div class="upload-controls">
+                  <div class="upload-btns">
+                    <label class="act-btn" style="cursor:pointer;">
+                      <svg class="ico ico-sm" viewBox="0 0 24 24"><path d="M12 16V5m0 0-4 4m4-4 4 4M4.5 19h15" /></svg>
+                      上传本车肾码
+                      <input type="file" id="orderQrInput" accept="image/*" class="hidden" />
+                    </label>
+                    <button type="button" class="act-btn hidden" id="btnRemoveOrderQr">清除本车肾码</button>
+                  </div>
+                  <span class="field-hint-alert" id="orderQrDesc">私家车 / PY车请务必核实肾给谁，及时上传车头码，千万别扫错码！！！</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </form>
+
+        <div class="modal-footer">
+          <button type="button" class="btn-ghost" data-close="orderModal">取消</button>
+          <button type="button" class="btn-primary-nested" id="btnSaveOrder">
+            <span>保存订单</span>
+            <span class="icon-well">
+              <svg class="ico ico-sm" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5" /></svg>
+            </span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal 2: Global Settings, Vendor Rules Library & Cloud Sync -->
+  <div class="modal-backdrop" id="settingsModal" role="dialog" aria-modal="true" aria-labelledby="settingsModalTitle">
+    <div class="modal-shell modal-wide">
+      <div class="modal-core">
+        <div class="modal-header">
+          <div>
+            <h2 class="modal-title" id="settingsModalTitle">全局设置 · 规则库 · 云端同步</h2>
+            <p class="modal-sub">默认本机保存，可选配云端实现手机电脑同步</p>
+          </div>
+          <button type="button" class="mini-icon-btn" data-close="settingsModal" aria-label="关闭">
+            <svg class="ico" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12" /></svg>
+          </button>
+        </div>
+
+        <div class="modal-body">
+          <div class="modal-tabs" role="tablist">
+            <button type="button" class="modal-tab active" data-stab="profile">我的基础信息</button>
+            <button type="button" class="modal-tab" data-stab="rules">厂商与交稿规则</button>
+            <button type="button" class="modal-tab" data-stab="sync">云端同步</button>
+          </div>
+
+          <!-- Tab A: Profile -->
+          <div id="settingsTabProfile" class="form-section">
+            <div class="form-section-title"><span>自动填充至全部交稿文案与邮件草稿</span></div>
+            <div class="form-grid">
+              <div class="field">
+                <label for="profileCn">我的 CN</label>
+                <input type="text" id="profileCn" class="input" placeholder="如：阿纸" />
+              </div>
+              <div class="field">
+                <label for="profileQq">我的 QQ 号</label>
+                <input type="text" id="profileQq" class="input mono" placeholder="如：123456789" />
+              </div>
+              <div class="field span-2">
+                <label for="profileAddress">我的收件地址 <span class="field-hint">选填，交稿模板会自动填入</span></label>
+                <textarea id="profileAddress" class="textarea" style="min-height:68px;" placeholder="如：收件人 手机号 省市区详细地址"></textarea>
+              </div>
+              <div class="field span-2">
+                <label for="profileMailClient">默认交稿邮箱 <span class="field-hint">卡片点邮箱交稿时默认使用</span></label>
+                <select id="profileMailClient" class="select">
+                  <option value="qq">QQ 邮箱</option>
+                  <option value="163">163 邮箱</option>
+                  <option value="gmail">Gmail</option>
+                  <option value="mailto">系统默认邮件客户端 (mailto)</option>
+                </select>
+              </div>
+            </div>
+            <div style="display:flex; justify-content:flex-end; padding-top:4px;">
+              <button type="button" class="btn-primary-nested" id="btnSaveProfile">
+                <span>保存个人信息</span>
+                <span class="icon-well">
+                  <svg class="ico ico-sm" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5" /></svg>
+                </span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Tab B: Vendor Rules -->
+          <div id="settingsTabRules" class="hidden" style="display:flex; flex-direction:column; gap:14px;">
+            <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap;">
+              <span style="font-size:12.5px; color:var(--ink-secondary);">点击规则可编辑邮件模板、立肾属性或上传长期固定肾码</span>
+              <button type="button" class="btn-light-nested" id="btnAddNewRule">
+                <span>新增厂商规则</span>
+                <span class="icon-well">
+                  <svg class="ico ico-sm" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" /></svg>
+                </span>
+              </button>
+            </div>
+
+            <!-- Rule Editor Form -->
+            <div id="ruleEditorBox" class="form-section hidden">
+              <div class="form-section-title">
+                <span id="ruleEditorTitle">编辑厂商规则</span>
+                <button type="button" class="mini-icon-btn" id="btnCancelRuleEdit" aria-label="收起">
+                  <svg class="ico ico-sm" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12" /></svg>
+                </button>
+              </div>
+              <input type="hidden" id="ruleId" />
+              <div class="form-grid">
+                <div class="field">
+                  <label for="ruleCategory">分类</label>
+                  <select id="ruleCategory" class="select">
+                    <option value="公车">公车</option>
+                    <option value="私家车">私家车</option>
+                    <option value="PY车">PY车</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label for="ruleVendor">厂商名称 *</label>
+                  <input type="text" id="ruleVendor" class="input" placeholder="如：咪谷社、有球、飞马" />
+                </div>
+
+                <div class="field">
+                  <label for="ruleDeliveryMethod">默认交稿方式</label>
+                  <select id="ruleDeliveryMethod" class="select">
+                    <option value="email">固定邮箱交稿</option>
+                    <option value="group">群内链接交稿</option>
+                  </select>
+                </div>
+                <div class="field" style="justify-content:flex-end; padding-bottom:6px;">
+                  <label class="checkbox-row">
+                    <input type="checkbox" id="ruleInstantPay" />
+                    <span>立肾（新增该厂商公车默认已付全款）</span>
+                  </label>
+                </div>
+
+                <div class="field span-2">
+                  <label for="ruleQqGroup">默认 QQ 群号 <span class="field-hint">选填，登记新车选中此规则时自动填入</span></label>
+                  <input type="text" id="ruleQqGroup" class="input mono" placeholder="如：892410332" />
+                </div>
+
+                <div class="field span-2" id="ruleEmailFieldsWrap">
+                  <div class="form-grid">
+                    <div class="field span-2">
+                      <label for="ruleEmail">固定收件邮箱</label>
+                      <input type="email" id="ruleEmail" class="input mono" placeholder="factory@example.com" />
+                    </div>
+                    <div class="field span-2">
+                      <label for="ruleSubjectTpl">固定邮件标题模板</label>
+                      <input type="text" id="ruleSubjectTpl" class="input" placeholder="【{{厂商}}交稿】{{车名}}-{{CN}}-{{QQ}}" />
+                    </div>
+                    <div class="field span-2">
+                      <label for="ruleBodyTpl">固定邮件正文模板</label>
+                      <textarea id="ruleBodyTpl" class="textarea" placeholder="您好，附件为【{{车名}}】交稿文件..."></textarea>
+                      <div class="var-chips" aria-label="点击插入模板变量">
+                        <span class="field-hint" style="align-self:center; margin-right:2px;">点击插入变量：</span>
+                        <button type="button" class="var-chip" data-var="{{车号}}">{{车号}}</button>
+                        <button type="button" class="var-chip" data-var="{{工艺}}">{{工艺}}</button>
+                        <button type="button" class="var-chip" data-var="{{图坑}}">{{图坑}}</button>
+                        <button type="button" class="var-chip" data-var="{{地址}}">{{地址}}</button>
+                        <button type="button" class="var-chip" data-var="{{车名}}">{{车名}}</button>
+                        <button type="button" class="var-chip" data-var="{{CN}}">{{CN}}</button>
+                        <button type="button" class="var-chip" data-var="{{QQ}}">{{QQ}}</button>
+                        <button type="button" class="var-chip" data-var="{{厂商}}">{{厂商}}</button>
+                        <button type="button" class="var-chip" data-var="{{群号}}">{{群号}}</button>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="field span-2">
+                  <label>长期固定肾码 <span class="field-hint">上传后，该厂商公车订单将自动调用此码</span></label>
+                  <div class="upload-row">
+                    <div class="upload-preview" id="ruleQrPreview">
+                      <svg class="ico" viewBox="0 0 24 24">
+                        <rect x="4" y="4" width="6" height="6" rx="1" />
+                        <rect x="14" y="4" width="6" height="6" rx="1" />
+                        <rect x="4" y="14" width="6" height="6" rx="1" />
+                        <path d="M14 14h2v2h-2zM18 14h2v2h-2zM16 16h2v2h-2zM14 18h2v2h-2zM18 18h2v2h-2z" />
+                      </svg>
+                    </div>
+                    <div class="upload-controls">
+                      <div class="upload-btns">
+                        <label class="act-btn" style="cursor:pointer;">
+                          <svg class="ico ico-sm" viewBox="0 0 24 24"><path d="M12 16V5m0 0-4 4m4-4 4 4M4.5 19h15" /></svg>
+                          上传长期肾码
+                          <input type="file" id="ruleQrInput" accept="image/*" class="hidden" />
+                        </label>
+                        <button type="button" class="act-btn hidden" id="btnRemoveRuleQr">清除肾码</button>
+                      </div>
+                      <span class="field-hint">本机高清保存，随时扫码可用</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div style="display:flex; justify-content:flex-end; gap:8px; padding-top:4px;">
+                <button type="button" class="btn-ghost" id="btnCancelRuleEdit2">取消</button>
+                <button type="button" class="btn-primary-nested" id="btnSaveRule">
+                  <span>保存规则</span>
+                  <span class="icon-well">
+                    <svg class="ico ico-sm" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5" /></svg>
+                  </span>
+                </button>
+              </div>
+            </div>
+
+            <div class="rules-list" id="rulesListContainer"></div>
+          </div>
+
+          <!-- Tab C: GitHub Cloud Sync -->
+          <div id="settingsTabSync" class="hidden" style="display:flex; flex-direction:column; gap:14px;">
+            <div class="form-section">
+              <div class="form-section-title">
+                <span>多设备云同步（选填 · 不填也能正常用，密钥仅存本机）</span>
+                <span class="tag-pill" id="syncPanelStatusTag">本地模式</span>
+              </div>
+
+              <div class="form-grid">
+                <div class="field">
+                  <label for="ghOwner">GitHub 用户名 (Owner)</label>
+                  <input type="text" id="ghOwner" class="input mono" placeholder="如：your-username" autocomplete="off" />
+                </div>
+                <div class="field">
+                  <label for="ghRepo">私有仓库名 (Repo)</label>
+                  <input type="text" id="ghRepo" class="input mono" placeholder="如：pinche-data" autocomplete="off" />
+                </div>
+                <div class="field span-2">
+                  <label for="ghToken">
+                    <span>Fine-grained Token</span>
+                    <span class="field-hint">需授予目标仓库 Contents: Read and Write 权限</span>
+                  </label>
+                  <div class="token-input-wrap">
+                    <input type="password" id="ghToken" class="input mono" placeholder="github_pat_..." autocomplete="off" />
+                    <button type="button" class="token-eye-btn" id="btnToggleTokenVis" title="显示/隐藏 Token">
+                      <svg class="ico ico-sm" viewBox="0 0 24 24">
+                        <path d="M2.5 12s3.5-6.5 9.5-6.5S21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z" />
+                        <circle cx="12" cy="12" r="2.75" />
+                      </svg>
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              <div class="sync-summary-box">
+                <div style="display:flex; flex-direction:column; gap:2px;">
+                  <span style="font-size:12.5px; font-weight:600; color:var(--ink);">本地存储与云端状态</span>
+                  <span class="field-hint tabular" id="syncMetaDetail">本机已安全保存 0 张高清图</span>
+                </div>
+                <button type="button" class="btn-primary-nested" id="btnSaveSyncConfig">
+                  <span>保存同步配置</span>
+                  <span class="icon-well">
+                    <svg class="ico ico-sm" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5" /></svg>
+                  </span>
+                </button>
+              </div>
+
+              <div class="sync-actions-bar">
+                <button type="button" class="act-btn" id="btnTestGithub">
+                  <svg class="ico ico-sm" viewBox="0 0 24 24"><path d="M12 3v3M12 18v3M4.93 4.93l2.12 2.12M16.95 16.95l2.12 2.12M3 12h3M18 12h3M4.93 19.07l2.12-2.12M16.95 7.05l2.12-2.12" /></svg>
+                  测试连接
+                </button>
+                <button type="button" class="act-btn primary-act" id="btnForcePushCloud">
+                  <svg class="ico ico-sm" viewBox="0 0 24 24"><path d="M12 16V5m0 0-4 4m4-4 4 4M4.5 19h15" /></svg>
+                  立即上传覆盖云端
+                </button>
+                <button type="button" class="act-btn" id="btnForcePullCloud">
+                  <svg class="ico ico-sm" viewBox="0 0 24 24"><path d="M12 5v11m0 0-4-4m4 4 4-4M4.5 19h15" /></svg>
+                  从云端拉取覆盖本地
+                </button>
+              </div>
+            </div>
+
+            <div class="form-section" style="gap:6px;">
+              <div class="form-section-title"><span>云同步说明（只用单设备可忽略，看不懂可忽略）</span></div>
+              <p class="field-hint" style="line-height:1.65;">
+                · 不配置云同步也能 100% 正常使用，所有订单与高清图均保存在当前浏览器内（建议定期点顶部导出备份）。<br />
+                · 绑定自己的 GitHub 私有仓库后，即可在电脑和手机间自动同步高清图与 DDL，断网照常编辑，多端冲突时会弹窗提醒，不会静默覆盖数据。
+              </p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal 3: Image Lightbox & QR Scanner -->
+  <div class="modal-backdrop" id="viewerModal" role="dialog" aria-modal="true" aria-labelledby="viewerTitle">
+    <div class="modal-shell modal-narrow">
+      <div class="modal-core">
+        <div class="modal-header">
+          <div>
+            <h2 class="modal-title" id="viewerTitle">预览</h2>
+            <p class="modal-sub" id="viewerSub"></p>
+          </div>
+          <button type="button" class="mini-icon-btn" data-close="viewerModal" aria-label="关闭">
+            <svg class="ico" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12" /></svg>
+          </button>
+        </div>
+        <div class="modal-body">
+          <div class="lightbox-img-box" id="viewerImgBox"></div>
+          <div class="qr-meta-bar hidden" id="viewerQrMeta"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal 4: Cloud Sync Conflict Resolution -->
+  <div class="modal-backdrop" id="conflictModal" role="dialog" aria-modal="true" aria-labelledby="conflictTitle">
+    <div class="modal-shell modal-narrow" style="max-width:520px;">
+      <div class="modal-core">
+        <div class="modal-header">
+          <div>
+            <h2 class="modal-title" id="conflictTitle">检测到云端数据冲突</h2>
+            <p class="modal-sub">另一台设备已更新过云端数据，为防止覆盖丢失请选择保留哪一方</p>
+          </div>
+          <button type="button" class="mini-icon-btn" data-close="conflictModal" aria-label="关闭">
+            <svg class="ico" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12" /></svg>
+          </button>
+        </div>
+        <div class="modal-body">
+          <div class="conflict-compare">
+            <div class="conflict-card">
+              <div class="conflict-card-title">当前设备（本地）</div>
+              <div class="conflict-card-meta tabular" id="conflictLocalInfo">—</div>
+            </div>
+            <div class="conflict-card" style="background:var(--warn-amber-bg); box-shadow:0 0 0 1px var(--warn-amber-ring);">
+              <div class="conflict-card-title" style="color:var(--warn-amber-text);">GitHub 云端仓库</div>
+              <div class="conflict-card-meta tabular" id="conflictRemoteInfo">—</div>
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer" style="flex-wrap:wrap; justify-content:space-between;">
+          <button type="button" class="btn-ghost" data-close="conflictModal">暂不处理</button>
+          <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <button type="button" class="act-btn" style="height:36px; border-radius:9999px; padding:0 14px;" id="btnConflictUseRemote">
+              以云端为准（拉取）
+            </button>
+            <button type="button" class="btn-primary-nested" id="btnConflictUseLocal">
+              <span>以当前设备为准（强制推送）</span>
+              <span class="icon-well">
+                <svg class="ico ico-sm" viewBox="0 0 24 24"><path d="M12 16V5m0 0-4 4m4-4 4 4" /></svg>
+              </span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Stack -->
+  <div class="toast-stack" id="toastStack" aria-live="polite"></div>
+
+  <script>
+    (() => {
+      'use strict';
+
+      const LEGACY_STORAGE_KEY = 'pinche_ledger_v1';
+      const GH_CONFIG_KEY = 'pinche_github_sync_cfg_v1';
+      const DB_NAME = 'PincheLedgerDB';
+      const DB_VERSION = 1;
+
+      const MAIL_CLIENTS = {
+        qq: { label: 'QQ 邮箱交稿', short: 'QQ 邮箱', webUrl: 'https://mail.qq.com/' },
+        163: { label: '163 邮箱交稿', short: '163 邮箱', webUrl: 'https://mail.163.com/' },
+        gmail: { label: 'Gmail 交稿', short: 'Gmail', webUrl: '' },
+        mailto: { label: '系统邮箱交稿', short: '系统默认客户端', webUrl: '' }
+      };
+
+      // ---------- Utility Helpers ----------
+      const $ = (sel, root = document) => root.querySelector(sel);
+      const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
+
+      const uid = (prefix = 'id') => `${prefix}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`;
+
+      function escapeHtml(str) {
+        return String(str ?? '')
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#39;');
+      }
+
+      function todayStr(offsetDays = 0) {
+        const d = new Date();
+        d.setHours(0, 0, 0, 0);
+        d.setDate(d.getDate() + offsetDays);
+        const y = d.getFullYear();
+        const m = String(d.getMonth() + 1).padStart(2, '0');
+        const day = String(d.getDate()).padStart(2, '0');
+        return `${y}-${m}-${day}`;
+      }
+
+      function formatDateTime(ts) {
+        if (!ts) return '未知时间';
+        const d = new Date(ts);
+        if (Number.isNaN(d.getTime())) return '未知时间';
+        const pad = n => String(n).padStart(2, '0');
+        return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+      }
+
+      function parseLocalDate(dateStr) {
+        if (!dateStr) return null;
+        const parts = dateStr.split('-').map(Number);
+        if (parts.length !== 3 || parts.some(Number.isNaN)) return null;
+        return new Date(parts[0], parts[1] - 1, parts[2]);
+      }
+
+      function diffDaysFromToday(dateStr) {
+        const target = parseLocalDate(dateStr);
+        if (!target) return null;
+        const now = new Date();
+        now.setHours(0, 0, 0, 0);
+        return Math.round((target.getTime() - now.getTime()) / 86400000);
+      }
+
+      function formatCurrency(val) {
+        const num = Number(val) || 0;
+        return '¥' + num.toLocaleString('zh-CN', { minimumFractionDigits: num % 1 === 0 ? 0 : 2, maximumFractionDigits: 2 });
+      }
+
+      function getSeverity(daysLeft, isDone) {
+        if (isDone) return 'done';
+        if (daysLeft === null) return 'normal';
+        if (daysLeft <= 3) return 'crimson';
+        if (daysLeft <= 5) return 'orange';
+        if (daysLeft <= 7) return 'amber';
+        return 'normal';
+      }
+
+      function formatCountdown(daysLeft, isDone, doneLabel) {
+        if (isDone) return doneLabel;
+        if (daysLeft === null) return '未设日期';
+        if (daysLeft < 0) return `逾期 ${Math.abs(daysLeft)} 天`;
+        if (daysLeft === 0) return '就是今天';
+        if (daysLeft === 1) return '明天截止';
+        return `剩 ${daysLeft} 天`;
+      }
+
+      function formatOrderDisplayName({ carNo = '', craft = '', slots = '', name = '' } = {}) {
+        const parts = [String(carNo || '').trim(), String(craft || '').trim(), String(slots || '').trim()].filter(Boolean);
+        if (parts.length > 0) return parts.join(' · ');
+        return String(name || '').trim() || '未命名订单';
+      }
+
+      function getOrderDisplayName(order) {
+        if (!order) return '';
+        return formatOrderDisplayName(order);
+      }
+
+      function normalizeProfile(raw = {}) {
+        const client = MAIL_CLIENTS[raw?.mailClient] ? raw.mailClient : 'qq';
+        return {
+          cn: String(raw?.cn ?? ''),
+          qq: String(raw?.qq ?? ''),
+          address: String(raw?.address ?? ''),
+          mailClient: client
+        };
+      }
+
+      function isImageId(val) {
+        return typeof val === 'string' && /^img_[a-zA-Z0-9_-]+\.(jpg|jpeg|png|webp|svg)$/.test(val);
+      }
+
+      function isDataUrl(val) {
+        return typeof val === 'string' && val.startsWith('data:image/');
+      }
+
+      function extFromMime(mime) {
+        if (!mime) return 'jpg';
+        if (mime.includes('png')) return 'png';
+        if (mime.includes('webp')) return 'webp';
+        if (mime.includes('svg')) return 'svg';
+        return 'jpg';
+      }
+
+      function mimeFromExt(filename) {
+        const lower = String(filename || '').toLowerCase();
+        if (lower.endsWith('.png')) return 'image/png';
+        if (lower.endsWith('.webp')) return 'image/webp';
+        if (lower.endsWith('.svg')) return 'image/svg+xml';
+        return 'image/jpeg';
+      }
+
+      function mimeFromDataUrl(dataUrl) {
+        const m = String(dataUrl || '').match(/^data:(image\/[a-zA-Z0-9.+-]+)[;,]/);
+        return m ? m[1] : 'image/jpeg';
+      }
+
+      // Safe UTF-8 <-> Base64 converters
+      function bytesToBase64(bytes) {
+        let binary = '';
+        const chunk = 0x8000;
+        for (let i = 0; i < bytes.length; i += chunk) {
+          binary += String.fromCharCode.apply(null, bytes.subarray(i, i + chunk));
+        }
+        return btoa(binary);
+      }
+
+      function utf8ToBase64(str) {
+        const bytes = new TextEncoder().encode(str);
+        return bytesToBase64(bytes);
+      }
+
+      function base64ToUtf8(b64) {
+        const clean = String(b64 || '').replace(/\s+/g, '');
+        const binary = atob(clean);
+        const bytes = new Uint8Array(binary.length);
+        for (let i = 0; i < binary.length; i++) {
+          bytes[i] = binary.charCodeAt(i);
+        }
+        return new TextDecoder().decode(bytes);
+      }
+
+      function dataUrlToPureBase64(dataUrl) {
+        if (!dataUrl) return '';
+        const commaIdx = dataUrl.indexOf(',');
+        if (commaIdx === -1) return '';
+        const header = dataUrl.slice(0, commaIdx);
+        const payload = dataUrl.slice(commaIdx + 1);
+        if (header.includes(';base64')) {
+          return payload.replace(/\s+/g, '');
+        }
+        return utf8ToBase64(decodeURIComponent(payload));
+      }
+
+      function base64ToDataUrl(b64, filename) {
+        const clean = String(b64 || '').replace(/\s+/g, '');
+        const mime = mimeFromExt(filename);
+        return `data:${mime};base64,${clean}`;
+      }
+
+      // ---------- Local Database Layer ----------
+      const idb = {
+        db: null,
+        open() {
+          if (this.db) return Promise.resolve(this.db);
+          return new Promise((resolve, reject) => {
+            const req = indexedDB.open(DB_NAME, DB_VERSION);
+            req.onupgradeneeded = (e) => {
+              const db = e.target.result;
+              if (!db.objectStoreNames.contains('meta')) {
+                db.createObjectStore('meta', { keyPath: 'key' });
+              }
+              if (!db.objectStoreNames.contains('images')) {
+                db.createObjectStore('images', { keyPath: 'id' });
+              }
+            };
+            req.onsuccess = () => {
+              this.db = req.result;
+              resolve(this.db);
+            };
+            req.onerror = () => reject(req.error || new Error('本地存储打开失败'));
+          });
+        },
+        async getMeta(key) {
+          const db = await this.open();
+          return new Promise((resolve, reject) => {
+            const tx = db.transaction('meta', 'readonly');
+            const req = tx.objectStore('meta').get(key);
+            req.onsuccess = () => resolve(req.result ? req.result.value : null);
+            req.onerror = () => reject(req.error);
+          });
+        },
+        async setMeta(key, value) {
+          const db = await this.open();
+          return new Promise((resolve, reject) => {
+            const tx = db.transaction('meta', 'readwrite');
+            tx.objectStore('meta').put({ key, value });
+            tx.oncomplete = () => resolve(true);
+            tx.onerror = () => reject(tx.error);
+          });
+        },
+        async getImage(id) {
+          const db = await this.open();
+          return new Promise((resolve, reject) => {
+            const tx = db.transaction('images', 'readonly');
+            const req = tx.objectStore('images').get(id);
+            req.onsuccess = () => resolve(req.result || null);
+            req.onerror = () => reject(req.error);
+          });
+        },
+        async putImage(id, dataUrl) {
+          const db = await this.open();
+          const record = {
+            id,
+            dataUrl,
+            mime: mimeFromDataUrl(dataUrl),
+            size: dataUrl ? dataUrl.length : 0,
+            createdAt: Date.now()
+          };
+          return new Promise((resolve, reject) => {
+            const tx = db.transaction('images', 'readwrite');
+            tx.objectStore('images').put(record);
+            tx.oncomplete = () => resolve(record);
+            tx.onerror = () => reject(tx.error);
+          });
+        },
+        async getAllImages() {
+          const db = await this.open();
+          return new Promise((resolve, reject) => {
+            const tx = db.transaction('images', 'readonly');
+            const req = tx.objectStore('images').getAll();
+            req.onsuccess = () => resolve(req.result || []);
+            req.onerror = () => reject(req.error);
+          });
+        },
+        async countImages() {
+          const db = await this.open();
+          return new Promise((resolve, reject) => {
+            const tx = db.transaction('images', 'readonly');
+            const req = tx.objectStore('images').count();
+            req.onsuccess = () => resolve(req.result || 0);
+            req.onerror = () => reject(req.error);
+          });
+        }
+      };
+
+      const imageCache = new Map();
+      const imageFetchInFlight = new Map();
+
+      async function storeImageDataUrl(dataUrl, preferredId = null) {
+        if (!dataUrl) return '';
+        if (isImageId(dataUrl)) return dataUrl;
+        const ext = extFromMime(mimeFromDataUrl(dataUrl));
+        const imgId = preferredId || `${uid('img')}.${ext}`;
+        await idb.putImage(imgId, dataUrl);
+        imageCache.set(imgId, dataUrl);
+        return imgId;
+      }
+
+      function getCachedImageSrc(ref) {
+        if (!ref) return '';
+        if (isDataUrl(ref)) return ref;
+        if (isImageId(ref)) return imageCache.get(ref) || '';
+        return '';
+      }
+
+      function collectReferencedImageIds(rules = state.rules, orders = state.orders) {
+        const ids = new Set();
+        for (const r of (rules || [])) {
+          if (isImageId(r.qrImage)) ids.add(r.qrImage);
+        }
+        for (const o of (orders || [])) {
+          if (isImageId(o.pushImage)) ids.add(o.pushImage);
+          if (isImageId(o.customQr)) ids.add(o.customQr);
+        }
+        return Array.from(ids);
+      }
+
+      async function normalizeImagesToIds(rules, orders) {
+        for (const r of (rules || [])) {
+          if (isDataUrl(r.qrImage)) {
+            r.qrImage = await storeImageDataUrl(r.qrImage);
+          }
+        }
+        for (const o of (orders || [])) {
+          if (isDataUrl(o.pushImage)) {
+            o.pushImage = await storeImageDataUrl(o.pushImage);
+          }
+          if (isDataUrl(o.customQr)) {
+            o.customQr = await storeImageDataUrl(o.customQr);
+          }   
+        }
+      }
+
+      // ---------- Default Built-in Rules (Preserved Exact Templates & Emails, Zero Sample Orders) ----------
+      async function buildInitialDefaults() {
+        const rules = [
+          {
+            id: 'rule_migushe_pub',
+            category: '公车',
+            vendor: '咪谷社',
+            deliveryMethod: 'email',
+            email: 'migu2026@qq.com',
+            subjectTpl: '{{QQ}}+{{车号}}+{{图坑}}',
+            bodyTpl: '{{QQ}}+{{车号}}+{{工艺}}+{{图坑}}\n地址：{{地址}}',
+            instantPay: true,
+            qrImage: ''
+          },
+          {
+            id: 'rule_feima_pub',
+            category: '公车',
+            vendor: '飞马',
+            deliveryMethod: 'email',
+            email: '1704738117@qq.com',
+            subjectTpl: '{{QQ}}+{{工艺}}+{{图坑}}',
+            bodyTpl: '{{QQ}}+{{地址}}+{{工艺}}+{{图坑}}',
+            instantPay: false,
+            qrImage: ''
+          },
+          {
+            id: 'rule_youqiu_pub_1',
+            category: '公车',
+            vendor: '有球 (8170邮箱)',
+            deliveryMethod: 'email',
+            email: '81708177@qq.com',
+            subjectTpl: '{{CN}}+{{QQ}}+{{工艺}}+{{车号}}+{{图坑}}',
+            bodyTpl: '{{CN}}+{{QQ}}+{{车号}}+{{工艺}}+{{图坑}}\n地址：{{地址}}',
+            instantPay: true,
+            qrImage: ''
+          },
+          {
+            id: 'rule_youqiu_pub_2',
+            category: '公车',
+            vendor: '有球 (2294邮箱)',
+            deliveryMethod: 'email',
+            email: '2294768425@qq.com',
+            subjectTpl: '{{CN}}+{{QQ}}+{{工艺}}+{{车号}}+{{图坑}}',
+            bodyTpl: '{{CN}}+{{QQ}}+{{车号}}+{{工艺}}+{{图坑}}\n地址：{{地址}}',
+            instantPay: true,
+            qrImage: ''
+          },
+          {
+            id: 'rule_feima_priv',
+            category: '私家车',
+            vendor: '飞马',
+            deliveryMethod: 'group',
+            email: '',
+            subjectTpl: '',
+            bodyTpl: '',
+            instantPay: false,
+            qrImage: ''
+          },
+          {
+            id: 'rule_youqiu_py',
+            category: 'PY车',
+            vendor: '有球',
+            deliveryMethod: 'group',
+            email: '',
+            subjectTpl: '',
+            bodyTpl: '',
+            instantPay: false,
+            qrImage: ''
+          }
+        ];
+
+
+        return {
+          profile: normalizeProfile({ cn: '', qq: '', address: '', mailClient: 'qq' }),
+          rules,
+          orders: [],
+          updatedAt: Date.now()
+        };
+      }
+
+      // ---------- Application State & Sync Metadata ----------
+      let state = {
+        profile: normalizeProfile(),
+        rules: [],
+        orders: [],
+        updatedAt: Date.now()
+      };
+
+      let syncMeta = {
+        dirty: false,
+        lastSyncedSha: '',
+        lastSyncedAt: 0,
+        uploadedImages: {}
+      };
+
+      let ghConfig = {
+        owner: '',
+        repo: '',
+        token: ''
+      };
+
+      const ui = {
+        view: 'all',
+        category: 'all',
+        search: '',
+        orderModalPushImg: '',
+        orderModalCustomQr: '',
+        orderModalCat: '公车',
+        orderModalPaid: false,
+        lastAutoFilledQq: '',
+        ruleEditorQr: '',
+        lastTplFocus: 'ruleBodyTpl',
+        settingsTab: 'profile',
+        syncStatus: 'unconfigured',
+        pendingConflict: null
+      };
+
+      let autoSyncTimer = null;
+      let syncInProgress = false;
+
+      // ---------- GitHub Config Persistence (Device-Only, Never Synced) ----------
+      function loadGhConfig() {
+        try {
+          const raw = localStorage.getItem(GH_CONFIG_KEY);
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            ghConfig = {
+              owner: String(parsed.owner || '').trim(),
+              repo: String(parsed.repo || '').trim(),
+              token: String(parsed.token || '').trim()
+            };
+          }
+        } catch (err) {
+          console.error('Failed to load GitHub config:', err);
+        }
+      }
+
+      function saveGhConfig() {
+        try {
+          localStorage.setItem(GH_CONFIG_KEY, JSON.stringify(ghConfig));
+        } catch (err) {
+          console.error('Failed to save GitHub config:', err);
+        }
+      }
+
+      function isGhConfigured() {
+        return Boolean(ghConfig.owner && ghConfig.repo && ghConfig.token);
+      }
+
+      // ---------- Local Load, Smooth Migration & Local-First Save ----------
+      async function loadStateFromIDB() {
+        await idb.open();
+
+        const allImgs = await idb.getAllImages();
+        for (const rec of allImgs) {
+          imageCache.set(rec.id, rec.dataUrl);
+        }
+
+        const savedMeta = await idb.getMeta('sync_meta');
+        if (savedMeta && typeof savedMeta === 'object') {
+          syncMeta = {
+            dirty: Boolean(savedMeta.dirty),
+            lastSyncedSha: savedMeta.lastSyncedSha || '',
+            lastSyncedAt: savedMeta.lastSyncedAt || 0,
+            uploadedImages: savedMeta.uploadedImages || {}
+          };
+        }
+
+        const savedState = await idb.getMeta('app_state');
+        if (savedState && typeof savedState === 'object') {
+          state = {
+            profile: normalizeProfile(savedState.profile),
+            rules: Array.isArray(savedState.rules) ? savedState.rules : [],
+            orders: Array.isArray(savedState.orders) ? savedState.orders : [],
+            updatedAt: savedState.updatedAt || Date.now()
+          };
+          await normalizeImagesToIds(state.rules, state.orders);
+          return;
+        }
+
+        // Smooth migration from legacy storage if empty
+        const legacyRaw = localStorage.getItem(LEGACY_STORAGE_KEY);
+        if (legacyRaw) {
+          try {
+            const parsed = JSON.parse(legacyRaw);
+            if (parsed && typeof parsed === 'object') {
+              const defaults = await buildInitialDefaults();
+              state = {
+                profile: normalizeProfile(parsed.profile),
+                rules: Array.isArray(parsed.rules) && parsed.rules.length > 0 ? parsed.rules : defaults.rules,
+                orders: Array.isArray(parsed.orders) ? parsed.orders : [],
+                updatedAt: Date.now()
+              };
+              await normalizeImagesToIds(state.rules, state.orders);
+              await idb.setMeta('app_state', state);
+              await idb.setMeta('sync_meta', syncMeta);
+              showToast('已将原有本地数据平滑迁移至高清图库');
+              return;
+            }
+          } catch (err) {
+            console.error('Legacy migration error:', err);
+          }
+        }
+
+        // Brand new user: initialize defaults (zero sample orders)
+        state = await buildInitialDefaults();
+        await idb.setMeta('app_state', state);
+        await idb.setMeta('sync_meta', syncMeta);
+      }
+
+      async function persistLocalState({ markDirty = true, triggerAutoSync = true } = {}) {
+        try {
+          if (markDirty) {
+            state.updatedAt = Date.now();
+            syncMeta.dirty = true;
+          }
+          await idb.setMeta('app_state', state);
+          await idb.setMeta('sync_meta', syncMeta);
+          refreshSyncStatusUI();
+
+          if (markDirty && triggerAutoSync && isGhConfigured()) {
+            scheduleAutoSync();
+          }
+          return true;
+        } catch (err) {
+          console.error('Local save error:', err);
+          showToast('写入本地存储失败，请检查浏览器存储权限', true);
+          return false;
+        }
+      }
+
+      // ---------- High-Resolution Image Processing ----------
+      function readFileAsDataUrl(file) {
+        return new Promise((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onerror = () => reject(new Error('图片读取失败'));
+          reader.onload = (e) => resolve(e.target.result);
+          reader.readAsDataURL(file);
+        });
+      }
+
+      async function compressImageFile(file, mode = 'push') {
+        if (!file || !file.type.startsWith('image/')) {
+          throw new Error('请选择有效的图片文件');
+        }
+
+        const isPush = mode === 'push';
+        const maxSize = isPush ? 1800 : 1200;
+        const quality = isPush ? 0.92 : 0.95;
+        const isPngOrWebp = file.type === 'image/png' || file.type === 'image/webp';
+        const rawDataUrl = await readFileAsDataUrl(file);
+
+        if (isPush && file.size < 1.5 * 1024 * 1024 && isPngOrWebp) {
+          return rawDataUrl;
+        }
+
+        return new Promise((resolve, reject) => {
+          const img = new Image();
+          img.onerror = () => reject(new Error('图片解析失败'));
+          img.onload = () => {
+            let { width, height } = img;
+
+            if (!isPush && isPngOrWebp && file.size < 1.5 * 1024 * 1024 && width <= maxSize && height <= maxSize) {
+              resolve(rawDataUrl);
+              return;
+            }
+
+            if (width > maxSize || height > maxSize) {
+              if (width >= height) {
+                height = Math.round((height * maxSize) / width);
+                width = maxSize;
+              } else {
+                width = Math.round((width * maxSize) / height);
+                height = maxSize;
+              }
+            }
+
+            const canvas = document.createElement('canvas');
+            canvas.width = width;
+            canvas.height = height;
+            const ctx = canvas.getContext('2d');
+            ctx.imageSmoothingEnabled = true;
+            ctx.imageSmoothingQuality = 'high';
+            ctx.fillStyle = '#FFFFFF';
+            ctx.fillRect(0, 0, width, height);
+            ctx.drawImage(img, 0, 0, width, height);
+            resolve(canvas.toDataURL('image/jpeg', quality));
+          };
+          img.src = rawDataUrl;
+        });
+      }
+
+      // ---------- GitHub REST API Client & Split-File Cloud Sync ----------
+      function ghApiUrl(path = '') {
+        const owner = encodeURIComponent(ghConfig.owner.trim());
+        const repo = encodeURIComponent(ghConfig.repo.trim());
+        const cleanPath = path ? '/' + path.split('/').map(encodeURIComponent).join('/') : '';
+        return `https://api.github.com/repos/${owner}/${repo}${cleanPath}`;
+      }
+
+      async function ghFetch(url, options = {}) {
+        const headers = {
+          'Accept': 'application/vnd.github+json',
+          'Authorization': `Bearer ${ghConfig.token.trim()}`,
+          'X-GitHub-Api-Version': '2022-11-28',
+          ...(options.headers || {})
+        };
+        if (options.body && !headers['Content-Type']) {
+          headers['Content-Type'] = 'application/json';
+        }
+        return fetch(url, {
+          ...options,
+          headers,
+          cache: 'no-store'
+        });
+      }
+
+      async function ghGetContent(filePath) {
+        const res = await ghFetch(ghApiUrl(`contents/${filePath}`), { method: 'GET' });
+        if (res.status === 404) return null;
+        if (!res.ok) {
+          let errMsg = `HTTP ${res.status}`;
+          try {
+            const j = await res.json();
+            if (j?.message) errMsg = j.message;
+          } catch {}
+          throw new Error(`读取 ${filePath} 失败：${errMsg}`);
+        }
+        const json = await res.json();
+        if ((!json.content || json.encoding === 'none') && json.sha) {
+          const blobRes = await ghFetch(ghApiUrl(`git/blobs/${json.sha}`), { method: 'GET' });
+          if (blobRes.ok) {
+            const blobJson = await blobRes.json();
+            json.content = blobJson.content;
+            json.encoding = blobJson.encoding;
+          }
+        }
+        return json;
+      }
+
+      async function ghPutContent(filePath, base64Content, message, sha = '') {
+        const body = {
+          message,
+          content: base64Content
+        };
+        if (sha) body.sha = sha;
+        const res = await ghFetch(ghApiUrl(`contents/${filePath}`), {
+          method: 'PUT',
+          body: JSON.stringify(body)
+        });
+        if (!res.ok) {
+          let errMsg = `HTTP ${res.status}`;
+          try {
+            const j = await res.json();
+            if (j?.message) errMsg = j.message;
+          } catch {}
+          const err = new Error(`上传 ${filePath} 失败：${errMsg}`);
+          err.status = res.status;
+          throw err;
+        }
+        return res.json();
+      }
+
+      async function fetchRemoteDataJson() {
+        const fileObj = await ghGetContent('data.json');
+        if (!fileObj) return null;
+        const text = base64ToUtf8(fileObj.content || '');
+        const parsed = JSON.parse(text);
+        return {
+          sha: fileObj.sha,
+          data: parsed
+        };
+      }
+
+      async function ensureImageLoaded(imgRef) {
+        if (!imgRef) return '';
+        if (isDataUrl(imgRef)) return imgRef;
+        if (!isImageId(imgRef)) return '';
+
+        if (imageCache.has(imgRef)) return imageCache.get(imgRef);
+
+        const localRec = await idb.getImage(imgRef);
+        if (localRec?.dataUrl) {
+          imageCache.set(imgRef, localRec.dataUrl);
+          return localRec.dataUrl;
+        }
+
+        if (!isGhConfigured() || !navigator.onLine) return '';
+        if (imageFetchInFlight.has(imgRef)) return imageFetchInFlight.get(imgRef);
+
+        const promise = (async () => {
+          try {
+            const fileObj = await ghGetContent(`images/${imgRef}`);
+            if (!fileObj || !fileObj.content) return '';
+            const dataUrl = base64ToDataUrl(fileObj.content, imgRef);
+            await idb.putImage(imgRef, dataUrl);
+            imageCache.set(imgRef, dataUrl);
+            syncMeta.uploadedImages[imgRef] = true;
+            await idb.setMeta('sync_meta', syncMeta);
+            hotSwapLazyImages(imgRef, dataUrl);
+            return dataUrl;
+          } catch (err) {
+            console.warn('Lazy image load failed:', imgRef, err);
+            return '';
+          } finally {
+            imageFetchInFlight.delete(imgRef);
+          }
+        })();
+
+        imageFetchInFlight.set(imgRef, promise);
+        return promise;
+      }
+
+      function hotSwapLazyImages(imgId, dataUrl) {
+        $$(`[data-lazy-img="${CSS.escape(imgId)}"]`).forEach(el => {
+          if (el.tagName === 'IMG') {
+            el.src = dataUrl;
+          } else {
+            el.innerHTML = `<img src="${dataUrl}" alt="推车图" loading="lazy" /><span class="thumb-zoom-hint"><svg class="ico ico-sm" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="m19.5 19.5-3.8-3.8M11 8.5v5M8.5 11h5"/></svg></span>`;
+          }
+          el.removeAttribute('data-lazy-img');
+        });
+      }
+
+      function triggerLazyLoadVisibleImages() {
+        const nodes = $$('[data-lazy-img]');
+        const uniqueIds = new Set(nodes.map(n => n.dataset.lazyImg).filter(Boolean));
+        uniqueIds.forEach(id => {
+          ensureImageLoaded(id);
+        });
+      }
+
+      async function uploadPendingImagesToCloud() {
+        const imgIds = collectReferencedImageIds(state.rules, state.orders);
+        let uploadedCount = 0;
+
+        for (const imgId of imgIds) {
+          if (syncMeta.uploadedImages[imgId]) continue;
+
+          let dataUrl = imageCache.get(imgId);
+          if (!dataUrl) {
+            const rec = await idb.getImage(imgId);
+            dataUrl = rec?.dataUrl || '';
+          }
+          if (!dataUrl) continue;
+
+          const pureB64 = dataUrlToPureBase64(dataUrl);
+          if (!pureB64) continue;
+
+          try {
+            await ghPutContent(`images/${imgId}`, pureB64, `upload image ${imgId}`);
+            syncMeta.uploadedImages[imgId] = true;
+            uploadedCount++;
+          } catch (err) {
+            if (err.status === 422) {
+              syncMeta.uploadedImages[imgId] = true;
+            } else {
+              throw err;
+            }
+          }
+        }
+        return uploadedCount;
+      }
+
+      async function applyRemoteDataToLocal(remote) {
+        const d = remote.data || {};
+        state = {
+          profile: normalizeProfile(d.profile),
+          rules: Array.isArray(d.rules) ? d.rules : [],
+          orders: Array.isArray(d.orders) ? d.orders : [],
+          updatedAt: d.updatedAt || Date.now()
+        };
+        await normalizeImagesToIds(state.rules, state.orders);
+
+        for (const id of collectReferencedImageIds(state.rules, state.orders)) {
+          syncMeta.uploadedImages[id] = true;
+        }
+        syncMeta.lastSyncedSha = remote.sha;
+        syncMeta.lastSyncedAt = state.updatedAt;
+        syncMeta.dirty = false;
+
+        await idb.setMeta('app_state', state);
+        await idb.setMeta('sync_meta', syncMeta);
+        renderAll();
+        triggerLazyLoadVisibleImages();
+      }
+
+      async function pushLocalToCloud({ force = false, knownRemoteSha = null } = {}) {
+        let remoteSha = knownRemoteSha;
+
+        if (remoteSha === null) {
+          const remote = await fetchRemoteDataJson();
+          if (remote) {
+            remoteSha = remote.sha;
+            const remoteUpdated = remote.data?.updatedAt || 0;
+            const hasConflict = !force && (
+              (syncMeta.lastSyncedSha && remote.sha !== syncMeta.lastSyncedSha) ||
+              (!syncMeta.lastSyncedSha && remoteUpdated > 0)
+            );
+            if (hasConflict) {
+              openConflictModal(remote);
+              return { status: 'conflict' };
+            }
+          } else {
+            remoteSha = '';
+          }
+        }
+
+        await uploadPendingImagesToCloud();
+
+        const payload = {
+          version: 2,
+          updatedAt: state.updatedAt || Date.now(),
+          profile: state.profile,
+          rules: state.rules,
+          orders: state.orders
+        };
+        const b64 = utf8ToBase64(JSON.stringify(payload, null, 2));
+        const putRes = await ghPutContent(
+          'data.json',
+          b64,
+          `sync data.json (${new Date().toISOString()})`,
+          remoteSha || ''
+        );
+
+        syncMeta.lastSyncedSha = putRes?.content?.sha || remoteSha;
+        syncMeta.lastSyncedAt = payload.updatedAt;
+        syncMeta.dirty = false;
+        await idb.setMeta('sync_meta', syncMeta);
+        return { status: 'pushed' };
+      }
+
+      async function runSmartSync({ silent = false, mode = 'smart' } = {}) {
+        if (!isGhConfigured()) {
+          refreshSyncStatusUI();
+          if (!silent) openSettingsModal('sync');
+          return;
+        }
+        if (!navigator.onLine) {
+          ui.syncStatus = 'offline';
+          refreshSyncStatusUI();
+          if (!silent) showToast('当前处于离线模式，修改已安全保存在本机', true);
+          return;
+        }
+        if (syncInProgress) return;
+
+        syncInProgress = true;
+        ui.syncStatus = 'syncing';
+        refreshSyncStatusUI();
+
+        try {
+          const remote = await fetchRemoteDataJson();
+
+          if (mode === 'force-push') {
+            await pushLocalToCloud({ force: true, knownRemoteSha: remote ? remote.sha : '' });
+            ui.syncStatus = 'synced';
+            refreshSyncStatusUI();
+            if (!silent) showToast('已强制上传并覆盖云端数据');
+            return;
+          }
+
+          if (mode === 'force-pull') {
+            if (!remote) {
+              ui.syncStatus = syncMeta.dirty ? 'dirty' : 'synced';
+              refreshSyncStatusUI();
+              showToast('云端仓库尚无 data.json 文件', true);
+              return;
+            }
+            await applyRemoteDataToLocal(remote);
+            ui.syncStatus = 'synced';
+            refreshSyncStatusUI();
+            if (!silent) showToast('已从云端拉取最新数据并覆盖本地');
+            return;
+          }
+
+          if (!remote) {
+            await pushLocalToCloud({ force: true, knownRemoteSha: '' });
+            ui.syncStatus = 'synced';
+            refreshSyncStatusUI();
+            if (!silent) showToast('已首次初始化云端 data.json 并同步完成');
+            return;
+          }
+
+          const remoteUpdated = remote.data?.updatedAt || 0;
+          const remoteChanged = remote.sha !== syncMeta.lastSyncedSha;
+
+          if (!syncMeta.dirty) {
+            if (remoteChanged && (remoteUpdated > (syncMeta.lastSyncedAt || 0) || !syncMeta.lastSyncedSha)) {
+              await applyRemoteDataToLocal(remote);
+              ui.syncStatus = 'synced';
+              refreshSyncStatusUI();
+              showToast('已从云端自动拉取最新数据');
+            } else {
+              syncMeta.lastSyncedSha = remote.sha;
+              await idb.setMeta('sync_meta', syncMeta);
+              ui.syncStatus = 'synced';
+              refreshSyncStatusUI();
+              if (!silent) showToast('云端与本地已是最新状态');
+            }
+          } else {
+            if (remoteChanged) {
+              ui.syncStatus = 'dirty';
+              refreshSyncStatusUI();
+              openConflictModal(remote);
+            } else {
+              await pushLocalToCloud({ force: true, knownRemoteSha: remote.sha });
+              ui.syncStatus = 'synced';
+              refreshSyncStatusUI();
+              if (!silent) showToast('本地修改已同步至 GitHub 云端');
+            }
+          }
+        } catch (err) {
+          console.error('GitHub sync error:', err);
+          if (!navigator.onLine || err instanceof TypeError) {
+            ui.syncStatus = 'offline';
+          } else {
+            ui.syncStatus = syncMeta.dirty ? 'dirty' : 'offline';
+          }
+          refreshSyncStatusUI();
+          if (!silent) {
+            showToast(err.message || '云端同步失败，请检查网络或 Token 权限', true);
+          }
+        } finally {
+          syncInProgress = false;
+          refreshSyncStatusUI();
+          updateSyncSettingsSummary();
+        }
+      }
+
+      function scheduleAutoSync() {
+        if (autoSyncTimer) clearTimeout(autoSyncTimer);
+        if (!isGhConfigured()) return;
+        if (!navigator.onLine) {
+          ui.syncStatus = 'offline';
+          refreshSyncStatusUI();
+          return;
+        }
+        autoSyncTimer = setTimeout(() => {
+          runSmartSync({ silent: true, mode: 'smart' });
+        }, 1800);
+      }
+
+      function openConflictModal(remote) {
+        ui.pendingConflict = remote;
+        const localOrders = state.orders.length;
+        const localRules = state.rules.length;
+        const remoteOrders = Array.isArray(remote.data?.orders) ? remote.data.orders.length : 0;
+        const remoteRules = Array.isArray(remote.data?.rules) ? remote.data.rules.length : 0;
+
+        $('#conflictLocalInfo').innerHTML = `
+          <div>更新时间：${escapeHtml(formatDateTime(state.updatedAt))}</div>
+          <div>订单数量：${localOrders} 单 · 规则：${localRules} 条</div>
+          <div style="margin-top:4px; color:var(--ink-muted);">包含本机未推送修改</div>
+        `;
+
+        $('#conflictRemoteInfo').innerHTML = `
+          <div>更新时间：${escapeHtml(formatDateTime(remote.data?.updatedAt))}</div>
+          <div>订单数量：${remoteOrders} 单 · 规则：${remoteRules} 条</div>
+          <div style="margin-top:4px; color:var(--warn-amber-text);">SHA: <span class="mono">${escapeHtml((remote.sha || '').slice(0, 7))}</span></div>
+        `;
+
+        openModal('conflictModal');
+      }
+
+      function computeCurrentSyncState() {
+        if (syncInProgress) return 'syncing';
+        if (!isGhConfigured()) return 'unconfigured';
+        if (!navigator.onLine) return 'offline';
+        if (syncMeta.dirty) return 'dirty';
+        if (ui.syncStatus === 'offline') return 'offline';
+        return 'synced';
+      }
+
+      function refreshSyncStatusUI() {
+        const st = computeCurrentSyncState();
+        ui.syncStatus = st;
+        const btn = $('#btnSyncStatus');
+        const label = $('#syncStatusLabel');
+        const icon = $('#syncStatusIcon');
+        const panelTag = $('#syncPanelStatusTag');
+
+        btn.classList.remove('st-synced', 'st-dirty', 'st-syncing', 'st-offline');
+
+        if (st === 'unconfigured') {
+          label.textContent = '本地模式';
+          icon.innerHTML = `<svg class="ico ico-sm" viewBox="0 0 24 24"><path d="M7.5 18.5h9.25a4.25 4.25 0 0 0 .6-8.46A5.75 5.75 0 0 0 6.2 8.9 4 4 0 0 0 7.5 18.5Z"/></svg>`;
+          btn.title = '当前为本地模式，点击可配置云同步';
+        } else if (st === 'syncing') {
+          btn.classList.add('st-syncing');
+          label.textContent = '同步中';
+          icon.innerHTML = `<svg class="ico ico-sm is-spinning" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>`;
+          btn.title = '正在与 GitHub 私有仓库同步…';
+        } else if (st === 'synced') {
+          btn.classList.add('st-synced');
+          label.textContent = '已同步';
+          icon.innerHTML = `<svg class="ico ico-sm" viewBox="0 0 24 24"><path d="M7.5 18.5h9.25a4.25 4.25 0 0 0 .6-8.46A5.75 5.75 0 0 0 6.2 8.9 4 4 0 0 0 7.5 18.5Z"/><path d="m9.5 13.5 1.8 1.8 3.4-3.6"/></svg>`;
+          btn.title = `已与云端同步（上次：${formatDateTime(syncMeta.lastSyncedAt)}），点击再次检查`;
+        } else if (st === 'dirty') {
+          btn.classList.add('st-dirty');
+          label.textContent = '有未同步修改';
+          icon.innerHTML = `<span class="sync-dot"></span>`;
+          btn.title = '本地有未同步到云端的修改，点击立即同步';
+        } else if (st === 'offline') {
+          btn.classList.add('st-offline');
+          label.textContent = '离线模式';
+          icon.innerHTML = `<svg class="ico ico-sm" viewBox="0 0 24 24"><path d="M3 3l18 18M7.5 18.5h9.25a4.25 4.25 0 0 0 3.05-1.3M5.8 9.2A4 4 0 0 0 7.5 18.5M17.35 10.04A5.75 5.75 0 0 0 9.6 5.6"/></svg>`;
+          btn.title = '网络不可用或无法连接 GitHub，所有数据已安全保存在本机';
+        }
+
+        if (panelTag) {
+          panelTag.textContent = label.textContent;
+        }
+      }
+
+      async function updateSyncSettingsSummary() {
+        const el = $('#syncMetaDetail');
+        if (!el) return;
+        const imgCount = await idb.countImages();
+        const lastTxt = syncMeta.lastSyncedAt ? ` · 上次同步 ${formatDateTime(syncMeta.lastSyncedAt)}` : '';
+        el.textContent = `本机已安全保存 ${imgCount} 张高清图${lastTxt}`;
+      }
+
+      async function testGithubConnection() {
+        ghConfig.owner = $('#ghOwner').value.trim();
+        ghConfig.repo = $('#ghRepo').value.trim();
+        ghConfig.token = $('#ghToken').value.trim();
+        if (!isGhConfigured()) {
+          showToast('请先完整填写用户名、仓库名和 Token', true);
+          return;
+        }
+        saveGhConfig();
+        refreshSyncStatusUI();
+
+        const btn = $('#btnTestGithub');
+        const oldHtml = btn.innerHTML;
+        btn.disabled = true;
+        btn.textContent = '测试中…';
+
+        try {
+          const res = await ghFetch(ghApiUrl(''), { method: 'GET' });
+          if (!res.ok) {
+            let msg = `HTTP ${res.status}`;
+            try {
+              const j = await res.json();
+              if (j?.message) msg = j.message;
+            } catch {}
+            throw new Error(msg);
+          }
+          const repoInfo = await res.json();
+          const vis = repoInfo.private ? '私有仓库' : '公开仓库';
+          const canPush = repoInfo.permissions?.push;
+          showToast(`连接成功！已访问 ${vis}「${repoInfo.full_name}」${canPush === false ? '（注意：Token 缺少写入权限）' : '（读写正常）'}`);
+          refreshSyncStatusUI();
+        } catch (err) {
+          showToast(`连接失败：${err.message || '请检查仓库名、Token 或网络'}`, true);
+        } finally {
+          btn.disabled = false;
+          btn.innerHTML = oldHtml;
+        }
+      }
+
+      // ---------- Toast Notification ----------
+      function showToast(msg, isError = false) {
+        const stack = $('#toastStack');
+        const pill = document.createElement('div');
+        pill.className = `toast-pill${isError ? ' toast-error' : ''}`;
+        pill.innerHTML = isError
+          ? `<svg class="ico ico-sm" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 8v4.5M12 16h.01"/></svg><span>${escapeHtml(msg)}</span>`
+          : `<svg class="ico ico-sm" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg><span>${escapeHtml(msg)}</span>`;
+        stack.appendChild(pill);
+        requestAnimationFrame(() => pill.classList.add('show'));
+        setTimeout(() => {
+          pill.classList.remove('show');
+          setTimeout(() => pill.remove(), 320);
+        }, 2800);
+      }
+
+      async function copyText(text, successMsg = '已复制到剪贴板') {
+        if (!text) {
+          showToast('没有可复制的内容', true);
+          return false;
+        }
+        try {
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            await navigator.clipboard.writeText(text);
+          } else {
+            throw new Error('fallback');
+          }
+          if (successMsg) showToast(successMsg);
+          return true;
+        } catch {
+          const ta = document.createElement('textarea');
+          ta.value = text;
+          ta.style.position = 'fixed';
+          ta.style.opacity = '0';
+          document.body.appendChild(ta);
+          ta.select();
+          let ok = false;
+          try {
+            ok = document.execCommand('copy');
+            if (ok && successMsg) showToast(successMsg);
+          } catch {
+            ok = false;
+          }
+          ta.remove();
+          if (!ok) showToast('复制失败，请手动复制', true);
+          return ok;
+        }
+      }
+
+      // ---------- Rule, Template & Multi-Email Resolution ----------
+      function getOrderRule(order) {
+        if (order.ruleId) {
+          const exact = state.rules.find(r => r.id === order.ruleId);
+          if (exact) return exact;
+        }
+        return state.rules.find(r => r.category === order.category && r.vendor === order.vendor)
+          || state.rules.find(r => r.vendor === order.vendor)
+          || null;
+      }
+
+      function resolveOrderQr(order) {
+        const rule = getOrderRule(order);
+        if (order.category === '公车') {
+          if (rule && rule.qrImage) return { ref: rule.qrImage, source: `${rule.vendor} · 厂商长期肾码` };
+          if (order.customQr) return { ref: order.customQr, source: '本车专属肾码' };
+          return null;
+        } else {
+          if (order.customQr) return { ref: order.customQr, source: '本车专属肾码' };
+          if (rule && rule.qrImage) return { ref: rule.qrImage, source: `${rule.vendor} · 厂商长期肾码` };
+          return null;
+        }
+      }
+
+      function interpolateTemplate(tpl, order) {
+        const rule = getOrderRule(order);
+        const vendor = order.vendor || rule?.vendor || '';
+        const displayName = getOrderDisplayName(order);
+        const map = {
+          '{{车名}}': displayName,
+          '{{车号}}': order.carNo || '',
+          '{{工艺}}': order.craft || order.name || '',
+          '{{图坑}}': order.slots || '',
+          '{{CN}}': state.profile.cn || '',
+          '{{QQ}}': state.profile.qq || '',
+          '{{地址}}': state.profile.address || '',
+          '{{厂商}}': vendor,
+          '{{群号}}': order.qqGroup || ''
+        };
+        let out = String(tpl || '');
+        for (const [k, v] of Object.entries(map)) {
+          out = out.split(k).join(v);
+        }
+        return out;
+      }
+
+      function buildOrderEmailData(order) {
+        const rule = getOrderRule(order);
+        const to = rule?.email || '';
+        const defaultSub = `【${order.vendor || '拼车'}交稿】{{车名}} - {{CN}}({{QQ}})`;
+        const defaultBody = `老师您好：\n\n附件为【{{车名}}】交稿文件：\n· 厂商：{{厂商}}\n· 群号：{{群号}}\n· CN：{{CN}}\n· QQ：{{QQ}}\n\n辛苦查收！`;
+        const subject = interpolateTemplate(rule?.subjectTpl || defaultSub, order);
+        const body = interpolateTemplate(rule?.bodyTpl || defaultBody, order);
+        const gmailUrl = `https://mail.google.com/mail/?view=cm&fs=1&to=${encodeURIComponent(to)}&su=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+        const mailtoUrl = `mailto:${encodeURIComponent(to)}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+        const fullText = [
+          to ? `收件人：${to}` : '',
+          `标题：${subject}`,
+          '',
+          body
+        ].filter((line, idx) => idx > 0 || line !== '').join('\n');
+        return { to, subject, body, gmailUrl, mailtoUrl, fullText };
+      }
+
+      function triggerEmailSubmission(order, clientKey) {
+        const key = MAIL_CLIENTS[clientKey] ? clientKey : (state.profile.mailClient || 'qq');
+        const { gmailUrl, mailtoUrl, fullText } = buildOrderEmailData(order);
+
+        if (key === 'gmail') {
+          window.open(gmailUrl, '_blank', 'noopener,noreferrer');
+        } else if (key === 'mailto') {
+          const a = document.createElement('a');
+          a.href = mailtoUrl;
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+        } else {
+          const webUrl = MAIL_CLIENTS[key].webUrl;
+          window.open(webUrl, '_blank', 'noopener,noreferrer');
+          copyText(fullText, '已复制交稿信息，请直接在邮箱粘贴');
+        }
+      }
+
+      function closeAllMailDropdowns() {
+        $$('.mail-dropdown-menu.open').forEach(menu => {
+          menu.classList.remove('open');
+          const card = menu.closest('.order-card-shell');
+          if (card) card.classList.remove('has-open-menu');
+        });
+      }
+
+      // ---------- Sorting & Pending DDL Calculation ----------
+      function getNearestPendingDDL(order) {
+        const candidates = [];
+        if (!order.submitted && order.submitDDL) {
+          const d = diffDaysFromToday(order.submitDDL);
+          if (d !== null) candidates.push({ type: '交稿', date: order.submitDDL, days: d });
+        }
+        if (!order.paid && order.payDDL) {
+          const d = diffDaysFromToday(order.payDDL);
+          if (d !== null) candidates.push({ type: '交肾', date: order.payDDL, days: d });
+        }
+        if (candidates.length === 0) return null;
+        candidates.sort((a, b) => a.days - b.days);
+        return candidates[0];
+      }
+
+      function getSortedFilteredOrders() {
+        const q = ui.search.trim().toLowerCase();
+        const filtered = state.orders.filter(o => {
+          if (ui.view === 'submit' && o.submitted) return false;
+          if (ui.view === 'pay' && o.paid) return false;
+          if (ui.category !== 'all' && o.category !== ui.category) return false;
+          if (q) {
+            const hay = `${getOrderDisplayName(o)} ${o.carNo || ''} ${o.craft || ''} ${o.slots || ''} ${o.name || ''} ${o.vendor || ''} ${o.privateName || ''} ${o.qqGroup || ''} ${o.category || ''}`.toLowerCase();
+            if (!hay.includes(q)) return false;
+          }
+          return true;
+        });
+
+        filtered.sort((a, b) => {
+          const na = getNearestPendingDDL(a);
+          const nb = getNearestPendingDDL(b);
+          if (na && nb) {
+            if (na.days !== nb.days) return na.days - nb.days;
+          } else if (na && !nb) {
+            return -1;
+          } else if (!na && nb) {
+            return 1;
+          }
+          const aDone = a.submitted && a.paid;
+          const bDone = b.submitted && b.paid;
+          if (aDone !== bDone) return aDone ? 1 : -1;
+          return (b.createdAt || 0) - (a.createdAt || 0);
+        });
+
+        return filtered;
+      }
+
+      // ---------- RFC 5545 Apple Calendar (.ics) Generator ----------
+      function icsEscape(str) {
+        return String(str || '')
+          .replace(/\\/g, '\\\\')
+          .replace(/\r?\n/g, '\\n')
+          .replace(/;/g, '\\;')
+          .replace(/,/g, '\\,');
+      }
+
+      function formatIcsDate(dateStr, addDays = 0) {
+        const d = parseLocalDate(dateStr);
+        if (!d) return '';
+        d.setDate(d.getDate() + addDays);
+        const y = d.getFullYear();
+        const m = String(d.getMonth() + 1).padStart(2, '0');
+        const day = String(d.getDate()).padStart(2, '0');
+        return `${y}${m}${day}`;
+      }
+
+      function formatIcsStamp() {
+        const d = new Date();
+        const y = d.getUTCFullYear();
+        const m = String(d.getUTCMonth() + 1).padStart(2, '0');
+        const day = String(d.getUTCDate()).padStart(2, '0');
+        const hh = String(d.getUTCHours()).padStart(2, '0');
+        const mm = String(d.getUTCMinutes()).padStart(2, '0');
+        const ss = String(d.getUTCSeconds()).padStart(2, '0');
+        return `${y}${m}${day}T${hh}${mm}${ss}Z`;
+      }
+
+      function buildIcsEvent(uidKey, dateStr, summary, description) {
+        const dtStart = formatIcsDate(dateStr, 0);
+        const dtEnd = formatIcsDate(dateStr, 1);
+        const stamp = formatIcsStamp();
+        const alarms = [7, 5, 3].map(days => [
+          'BEGIN:VALARM',
+          'ACTION:DISPLAY',
+          `DESCRIPTION:${icsEscape(`提前${days}天提醒：${summary}`)}`,
+          `TRIGGER:-P${days}D`,
+          'END:VALARM'
+        ].join('\r\n')).join('\r\n');
+
+        return [
+          'BEGIN:VEVENT',
+          `UID:${uidKey}@pinche-ledger.local`,
+          `DTSTAMP:${stamp}`,
+          `DTSTART;VALUE=DATE:${dtStart}`,
+          `DTEND;VALUE=DATE:${dtEnd}`,
+          `SUMMARY:${icsEscape(summary)}`,
+          `DESCRIPTION:${icsEscape(description)}`,
+          alarms,
+          'END:VEVENT'
+        ].join('\r\n');
+      }
+
+      function exportOrdersToIcs(orders, fileName = '拼车DDL日历提醒.ics') {
+        const events = [];
+        for (const o of orders) {
+          const displayName = getOrderDisplayName(o);
+          const baseMeta = [
+            `分类：${o.category}`,
+            o.vendor ? `厂商：${o.vendor}` : '',
+            o.privateName ? `车头/群名：${o.privateName}` : '',
+            o.qqGroup ? `QQ群号：${o.qqGroup}` : '',
+            `金额：${formatCurrency(o.amount)} (${o.payType})`
+          ].filter(Boolean).join('\n');
+
+          if (!o.submitted && o.submitDDL) {
+            events.push(buildIcsEvent(
+              `${o.id}-submit-${o.submitDDL}`,
+              o.submitDDL,
+              `[交稿DDL] ${displayName}`,
+              `请及时提交稿件（${o.deliveryMethod === 'email' ? '邮箱交稿' : '群内链接交稿'}）\n${baseMeta}`
+            ));
+          }
+          if (!o.paid && o.payDDL) {
+            events.push(buildIcsEvent(
+              `${o.id}-pay-${o.payDDL}`,
+              o.payDDL,
+              `[交肾DDL] ${displayName} (${formatCurrency(o.amount)})`,
+              `待付${o.payType} ${formatCurrency(o.amount)}\n${baseMeta}`
+            ));
+          }
+        }
+
+        if (events.length === 0) {
+          showToast('当前没有未完成的 DDL 可导出', true);
+          return;
+        }
+
+        const icsContent = [
+          'BEGIN:VCALENDAR',
+          'VERSION:2.0',
+          'PRODID:-//Pinche Ledger//Apple Calendar Export//ZH',
+          'CALSCALE:GREGORIAN',
+          'METHOD:PUBLISH',
+          'X-WR-CALNAME:烫色纸片DDL',
+          ...events,
+          'END:VCALENDAR'
+        ].join('\r\n') + '\r\n';
+
+        const blob = new Blob([icsContent], { type: 'text/calendar;charset=utf-8' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = fileName;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+        showToast(`已导出 ${events.length} 条日历提醒（含提前 7/5/3 天闹钟）`);
+      }
+
+      // ---------- Rendering ----------
+      function renderAll() {
+        updateHeaderCounts();
+        refreshSyncStatusUI();
+        renderBento();
+        renderToolbarState();
+        renderOrdersGrid();
+        triggerLazyLoadVisibleImages();
+      }
+
+      function updateHeaderCounts() {
+        const total = state.orders.length;
+        const pendingSubmit = state.orders.filter(o => !o.submitted).length;
+        const pendingPay = state.orders.filter(o => !o.paid).length;
+
+        $('#cntAll').textContent = total;
+        $('#cntSubmit').textContent = pendingSubmit;
+        $('#cntPay').textContent = pendingPay;
+
+        const cn = state.profile.cn?.trim();
+        const qq = state.profile.qq?.trim();
+        $('#userBadgeSub').textContent = (cn || qq)
+          ? `${cn || '未填CN'}${qq ? ' · ' + qq : ''}`
+          : '本地保存 · 无需登录';
+
+        const idx = ui.view === 'all' ? 0 : ui.view === 'submit' ? 1 : 2;
+        $('#segIndicator').style.transform = `translate3d(${idx * 100}%, 0, 0)`;
+
+        $$('.seg-btn').forEach(btn => {
+          const active = btn.dataset.view === ui.view;
+          btn.classList.toggle('active', active);
+          btn.setAttribute('aria-selected', active ? 'true' : 'false');
+        });
+      }
+
+      function renderBento() {
+        const pendingSubmitOrders = state.orders.filter(o => !o.submitted);
+        const urgentSubmitCount = pendingSubmitOrders.filter(o => {
+          const d = diffDaysFromToday(o.submitDDL);
+          return d !== null && d <= 7;
+        }).length;
+
+        const pendingPayOrders = state.orders.filter(o => !o.paid);
+        const unpaidSum = pendingPayOrders.reduce((s, o) => s + (Number(o.amount) || 0), 0);
+        const totalSum = state.orders.reduce((s, o) => s + (Number(o.amount) || 0), 0);
+
+        $('#kpiPendingSubmit').textContent = pendingSubmitOrders.length;
+        $('#kpiUrgentSubmit').textContent = `7天内临期 ${urgentSubmitCount} 车`;
+        $('#kpiPendingPay').textContent = pendingPayOrders.length;
+        $('#kpiUnpaidAmount').textContent = `待付 ${formatCurrency(unpaidSum)}`;
+        $('#kpiTotalAmount').textContent = formatCurrency(totalSum);
+        $('#kpiTotalCount').textContent = `共 ${state.orders.length} 个订单`;
+
+        const pendingWithDDL = state.orders
+          .map(o => ({ order: o, nearest: getNearestPendingDDL(o) }))
+          .filter(x => x.nearest !== null)
+          .sort((a, b) => a.nearest.days - b.nearest.days);
+
+        const hero = $('#heroDeadlineCard');
+        if (pendingWithDDL.length === 0) {
+          hero.innerHTML = `
+            <div class="hero-top">
+              <span class="eyebrow">DDL</span>
+              <span class="countdown-badge sev-done">太棒啦！没有火热屁股！</span>
+            </div>
+            <div class="hero-body">
+              <div>
+                <div class="hero-title">暂无待处理临期节点</div>
+                <div class="hero-meta">所有登记订单均已完成交稿与交肾，安心等待发车。</div>
+              </div>
+              <div class="hero-days">
+                <div class="hero-days-num" style="color:var(--ok-text);">0</div>
+                <div class="hero-days-label">紧急项</div>
+              </div>
+            </div>
+          `;
+        } else {
+          const { order, nearest } = pendingWithDDL[0];
+          const displayName = getOrderDisplayName(order);
+          const sev = getSeverity(nearest.days, false);
+          const sevColor = sev === 'crimson'
+            ? 'var(--warn-crimson-text)'
+            : sev === 'orange'
+              ? 'var(--warn-orange-text)'
+              : sev === 'amber'
+                ? 'var(--warn-amber-text)'
+                : 'var(--ink)';
+          const dayNumText = nearest.days < 0 ? `-${Math.abs(nearest.days)}` : `${nearest.days}`;
+          const dayUnitText = nearest.days < 0 ? '天已逾期' : nearest.days === 0 ? '天 · 今日截止' : '天后截止';
+
+          hero.innerHTML = `
+            <div class="hero-top">
+              <span class="eyebrow">
+                ${sev === 'crimson' ? '<span class="pulse-dot"></span>' : ''}
+                最近未完成 DDL · ${escapeHtml(nearest.type)}
+              </span>
+              <span class="countdown-badge sev-${sev}">${escapeHtml(nearest.date)}</span>
+            </div>
+            <div class="hero-body">
+              <div style="min-width:0;">
+                <div class="hero-title" title="${escapeHtml(displayName)}">${escapeHtml(displayName)}</div>
+                <div class="hero-meta">
+                  <span class="tag-pill">${escapeHtml(order.category)}${order.vendor ? ' · ' + escapeHtml(order.vendor) : ''}</span>
+                  ${order.privateName ? `<span>${escapeHtml(order.privateName)}</span>` : ''}
+                  ${nearest.type === '交肾' ? `<span class="tabular">${formatCurrency(order.amount)} (${escapeHtml(order.payType)})</span>` : ''}
+                </div>
+              </div>
+              <div class="hero-days">
+                <div class="hero-days-num" style="color:${sevColor};">${dayNumText}</div>
+                <div class="hero-days-label">${dayUnitText}</div>
+              </div>
+            </div>
+          `;
+        }
+      }
+
+      function renderToolbarState() {
+        const hasSamples = state.orders.some(o => o.isSample);
+        $('#btnClearSamples').classList.toggle('hidden', !hasSamples);
+        $('#btnClearSearch').classList.toggle('hidden', !ui.search);
+
+        $$('#categoryPills .chip-btn[data-cat]').forEach(btn => {
+          btn.classList.toggle('active', btn.dataset.cat === ui.category);
+        });
+      }
+
+      function renderOrdersGrid() {
+        const grid = $('#ordersGrid');
+        const list = getSortedFilteredOrders();
+
+        if (list.length === 0) {
+          grid.innerHTML = `
+            <div class="bezel-shell empty-state">
+              <div class="bezel-core" style="padding:44px 20px;">
+                <div class="empty-icon">
+                  <svg class="ico ico-lg" viewBox="0 0 24 24">
+                    <rect x="3.5" y="4.5" width="17" height="15" rx="3" />
+                    <path d="M8 10h8M8 14h5" />
+                  </svg>
+                </div>
+                <div class="empty-title">当前视图下没有匹配的拼车订单</div>
+                <div class="empty-desc">可以切换筛选条件，或点击右上角「登记新车」记录一单新制品。</div>
+                <button type="button" class="btn-primary-nested" id="btnEmptyNewOrder">
+                  <span>登记新车</span>
+                  <span class="icon-well">
+                    <svg class="ico ico-sm" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>
+                  </span>
+                </button>
+              </div>
+            </div>
+          `;
+          const emptyBtn = $('#btnEmptyNewOrder');
+          if (emptyBtn) emptyBtn.addEventListener('click', () => openOrderModal(null));
+          return;
+        }
+
+        grid.innerHTML = list.map((o, i) => renderOrderCardHtml(o, i)).join('');
+      }
+
+      function renderOrderCardHtml(o, index) {
+        const displayName = getOrderDisplayName(o);
+        const catClass = o.category === '公车' ? 'cat-public' : o.category === '私家车' ? 'cat-private' : 'cat-py';
+        const submitDays = diffDaysFromToday(o.submitDDL);
+        const submitSev = getSeverity(submitDays, o.submitted);
+        const payDays = diffDaysFromToday(o.payDDL);
+        const paySev = getSeverity(payDays, o.paid);
+        const allDone = o.submitted && o.paid;
+        const qrInfo = resolveOrderQr(o);
+        const hasPendingDDL = (!o.submitted && o.submitDDL) || (!o.paid && o.payDDL);
+
+        const pushSrc = getCachedImageSrc(o.pushImage);
+        const isLazyPush = Boolean(o.pushImage && !pushSrc && isImageId(o.pushImage));
+
+        const emailData = o.deliveryMethod === 'email' ? buildOrderEmailData(o) : null;
+        const defaultMailKey = MAIL_CLIENTS[state.profile.mailClient] ? state.profile.mailClient : 'qq';
+        const defaultMailMeta = MAIL_CLIENTS[defaultMailKey];
+
+        const subMetaParts = [];
+        if (o.privateName) subMetaParts.push(escapeHtml(o.privateName));
+        if (o.qqGroup) subMetaParts.push(`<span class="mono">群 ${escapeHtml(o.qqGroup)}</span>`);
+
+        const delayMs = Math.min(index * 35, 240);
+
+        return `
+          <article class="bezel-shell order-card-shell" data-order-id="${escapeHtml(o.id)}" style="animation-delay:${delayMs}ms;">
+            <div class="bezel-core order-core${allDone ? ' is-all-done' : ''}">
+              <!-- Header -->
+              <div class="card-head">
+                <div class="thumb-wrap" data-action="preview-push"${isLazyPush ? ` data-lazy-img="${escapeHtml(o.pushImage)}"` : ''} title="${o.pushImage ? '点击放大高清推车图' : '暂未上传推车图'}">
+                  ${pushSrc
+                    ? `<img src="${pushSrc}" alt="${escapeHtml(displayName)} 推车图" loading="lazy" />
+                       <span class="thumb-zoom-hint"><svg class="ico ico-sm" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="m19.5 19.5-3.8-3.8M11 8.5v5M8.5 11h5"/></svg></span>`
+                    : isLazyPush
+                      ? `<svg class="ico is-spinning" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-6.2-8.56"/></svg>`
+                      : `<svg class="ico ico-lg" viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/><circle cx="9" cy="10" r="1.5"/><path d="m20.5 15.5-5-4.5L6 19.5"/></svg>`
+                  }
+                </div>
+
+                <div class="card-title-col">
+                  <div class="card-badges">
+                    <span class="tag-pill ${catClass}">${escapeHtml(o.category)}</span>
+                    ${o.vendor ? `<span class="tag-pill">${escapeHtml(o.vendor)}</span>` : ''}
+                    ${o.isSample ? `<span class="tag-pill sample-tag">示例</span>` : ''}
+                  </div>
+                  <h3 class="card-title tabular">${escapeHtml(displayName)}</h3>
+                  ${subMetaParts.length ? `<div class="card-sub-meta">${subMetaParts.join(' · ')}</div>` : ''}
+                </div>
+
+                <div class="card-top-actions">
+                  <button type="button" class="mini-icon-btn" data-action="edit-order" title="编辑订单">
+                    <svg class="ico ico-sm" viewBox="0 0 24 24"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
+                  </button>
+                  <button type="button" class="mini-icon-btn danger" data-action="delete-order" title="删除订单">
+                    <svg class="ico ico-sm" viewBox="0 0 24 24"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4.5A1.5 1.5 0 0 1 10.5 3h3A1.5 1.5 0 0 1 15 4.5V7"/></svg>
+                  </button>
+                </div>
+              </div>
+
+              <!-- Clickable Production Progress Pills -->
+              <div class="progress-strip">
+                <button type="button" class="prog-toggle${o.artReady ? ' is-done' : ''}" data-action="toggle-art" title="点击切换柄图状态">
+                  <span class="prog-label">柄图出稿</span>
+                  <span class="prog-val">${o.artReady ? '✓ 已出稿' : '○ 未出稿'}</span>
+                </button>
+                <button type="button" class="prog-toggle" data-action="toggle-design-by" title="点击切换美工方式">
+                  <span class="prog-label">美工归属</span>
+                  <span class="prog-val">${o.designBy === 'self' ? '自己手搓中' : '找美工'}</span>
+                </button>
+                <button type="button" class="prog-toggle${o.designDone ? ' is-done' : ''}" data-action="toggle-design-done" title="点击切换美工完成状态">
+                  <span class="prog-label">美工进度</span>
+                  <span class="prog-val">${o.designDone ? '✓ 已做完' : '○ 制作中'}</span>
+                </button>
+              </div>
+
+              <!-- Dual DDL & Payment Track -->
+              <div class="ddl-panel">
+                <div class="ddl-row sev-${submitSev}">
+                  <div class="ddl-left">
+                    <button type="button" class="check-circle${o.submitted ? ' checked' : ''}" data-action="toggle-submitted" title="${o.submitted ? '取消已交稿' : '标记已交稿'}">
+                      <svg class="ico ico-sm" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>
+                    </button>
+                    <div class="ddl-info">
+                      <div class="ddl-title-line">
+                        <span>交稿 DDL</span>
+                      </div>
+                      <div class="ddl-date-line tabular">
+                        <span>${o.submitDDL ? escapeHtml(o.submitDDL) : '未设置日期'}</span>
+                      </div>
+                    </div>
+                  </div>
+                  <div class="ddl-right">
+                    <span class="countdown-badge sev-${submitSev}">
+                      ${submitSev === 'crimson' ? '<span class="pulse-dot"></span>' : ''}
+                      ${escapeHtml(formatCountdown(submitDays, o.submitted, '已交稿'))}
+                    </span>
+                  </div>
+                </div>
+
+                <div class="ddl-row sev-${paySev}">
+                  <div class="ddl-left">
+                    <button type="button" class="check-circle${o.paid ? ' checked' : ''}" data-action="toggle-paid" title="${o.paid ? '标记为未付' : '标记为已付'}">
+                      <svg class="ico ico-sm" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>
+                    </button>
+                    <div class="ddl-info">
+                      <div class="ddl-title-line tabular">
+                        <span>${escapeHtml(o.payType || '全款')} ${formatCurrency(o.amount)}</span>
+                      </div>
+                      <div class="ddl-date-line tabular">
+                        <span>${o.paid ? '已完成交肾' : (o.payDDL ? '截止 ' + escapeHtml(o.payDDL) : '未设交肾 DDL')}</span>
+                      </div>
+                    </div>
+                  </div>
+                  <div class="ddl-right">
+                    <span class="countdown-badge sev-${paySev}">
+                      ${paySev === 'crimson' ? '<span class="pulse-dot"></span>' : ''}
+                      ${escapeHtml(formatCountdown(payDays, o.paid, '已付'))}
+                    </span>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Error-Proof Submission Zone -->
+              <div class="submit-zone">
+                <div class="submit-zone-label">
+                  <span>${o.deliveryMethod === 'email' ? '防错交稿 · 固定邮箱模式' : '防错交稿 · 群内链接模式'}</span>
+                  ${o.deliveryMethod === 'email' && emailData?.to ? `<span class="mono" style="font-size:10.5px;">${escapeHtml(emailData.to)}</span>` : ''}
+                </div>
+
+                <div class="submit-actions">
+                  ${o.deliveryMethod === 'email'
+                    ? `
+                      <div class="split-mail-wrap">
+                        <button type="button" class="split-mail-main" data-action="send-mail" data-mail-client="${escapeHtml(defaultMailKey)}">
+                          <svg class="ico ico-sm" viewBox="0 0 24 24"><rect x="3.5" y="5.5" width="17" height="13" rx="2"/><path d="m4.5 7 7.5 5.5L19.5 7"/></svg>
+                          <span>${escapeHtml(defaultMailMeta.label)}</span>
+                        </button>
+                        <div class="split-mail-divider" aria-hidden="true"></div>
+                        <button type="button" class="split-mail-caret" data-action="toggle-mail-menu" title="切换其他邮箱交稿" aria-label="切换其他邮箱交稿">
+                          <svg class="ico ico-sm" viewBox="0 0 24 24"><path d="m6 9.5 6 6 6-6"/></svg>
+                        </button>
+                        <div class="mail-dropdown-menu" role="menu">
+                          ${Object.entries(MAIL_CLIENTS).map(([k, info]) => `
+                            <button type="button" class="mail-dropdown-item" data-action="send-mail" data-mail-client="${escapeHtml(k)}" role="menuitem">
+                              <span>${escapeHtml(info.short)}</span>
+                              ${k === defaultMailKey ? '<span class="default-tag">默认</span>' : ''}
+                            </button>
+                          `).join('')}
+                        </div>
+                      </div>
+                      <button type="button" class="act-btn" data-action="copy-email-text">
+                        <svg class="ico ico-sm" viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+                        复制交稿文案
+                      </button>
+                    `
+                    : `
+                      <button type="button" class="act-btn accent-group" data-action="copy-qq-group">
+                        <svg class="ico ico-sm" viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+                        复制 QQ 群号${o.qqGroup ? ' · ' + escapeHtml(o.qqGroup) : ''}
+                      </button>
+                      ${o.submitLink
+                        ? `<a class="act-btn primary-act" href="${escapeHtml(o.submitLink)}" target="_blank" rel="noopener noreferrer">
+                            <svg class="ico ico-sm" viewBox="0 0 24 24"><path d="M14 4.5h5.5V10M10 14l9.5-9.5M19 14.5V19a1.5 1.5 0 0 1-1.5 1.5H5.5A1.5 1.5 0 0 1 4 19V7a1.5 1.5 0 0 1 1.5-1.5H10"/></svg>
+                            打开交稿链接
+                          </a>`
+                        : ''
+                      }
+                    `
+                  }
+                </div>
+
+                <!-- Card Utility Footer -->
+                <div class="card-utility-bar">
+                  <button type="button" class="act-btn${qrInfo ? '' : ' disabled-soft'}" data-action="view-qr" title="${qrInfo ? qrInfo.source : '尚未配置肾码'}">
+                    <svg class="ico ico-sm" viewBox="0 0 24 24">
+                      <rect x="4" y="4" width="6" height="6" rx="1"/>
+                      <rect x="14" y="4" width="6" height="6" rx="1"/>
+                      <rect x="4" y="14" width="6" height="6" rx="1"/>
+                      <path d="M14 14h2v2h-2zM18 14h2v2h-2zM16 16h2v2h-2zM14 18h2v2h-2zM18 18h2v2h-2z"/>
+                    </svg>
+                    查看肾码
+                  </button>
+
+                  <button type="button" class="act-btn${hasPendingDDL ? '' : ' disabled-soft'}" data-action="export-ics" title="导出本单未完成 DDL 到苹果日历 (.ics)">
+                    <svg class="ico ico-sm" viewBox="0 0 24 24">
+                      <rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/>
+                      <path d="M8 3.5v3M16 3.5v3M3.5 9.5h17"/>
+                    </svg>
+                    导日历
+                  </button>
+                </div>
+              </div>
+            </div>
+          </article>
+        `;
+      }
+
+      // ---------- Modal Controls ----------
+      function openModal(id) {
+        const el = $(`#${id}`);
+        if (el) el.classList.add('open');
+      }
+
+      function closeModal(id) {
+        const el = $(`#${id}`);
+        if (el) el.classList.remove('open');
+      }
+
+      // ---------- Order Modal Logic & Smart Category Linkage ----------
+      function populateRuleSelect(category, selectedRuleId = '') {
+        const sel = $('#orderRuleSelect');
+        const matching = state.rules.filter(r => r.category === category);
+        const others = state.rules.filter(r => r.category !== category);
+
+        let html = '';
+        if (matching.length > 0) {
+          html += `<optgroup label="${escapeHtml(category)}预设规则">`;
+          for (const r of matching) {
+            html += `<option value="${escapeHtml(r.id)}">${escapeHtml(r.vendor)}${category === '公车' && r.instantPay ? ' · 立肾' : ''}${r.deliveryMethod === 'group' ? ' · 群链接' : ''}</option>`;
+          }
+          html += `</optgroup>`;
+        }
+        if (others.length > 0) {
+          html += `<optgroup label="其他分类厂商规则">`;
+          for (const r of others) {
+            html += `<option value="${escapeHtml(r.id)}">${escapeHtml(r.category)} - ${escapeHtml(r.vendor)}</option>`;
+          }
+          html += `</optgroup>`;
+        }
+        html += `<option value="__custom__">+ 自定义厂商 / 无预设</option>`;
+        sel.innerHTML = html;
+
+        if (selectedRuleId && state.rules.some(r => r.id === selectedRuleId)) {
+          sel.value = selectedRuleId;
+        } else if (matching.length > 0) {
+          sel.value = matching[0].id;
+        } else {
+          sel.value = '__custom__';
+        }
+      }
+
+      function syncOrderModalCategoryUI(applyRuleDefaults = false) {
+        const cat = ui.orderModalCat;
+        $$('#orderCatSelector .radio-pill-btn').forEach(btn => {
+          btn.classList.toggle('selected', btn.dataset.val === cat);
+        });
+
+        const privateField = $('#privateNameField');
+        const privateLabel = $('#privateNameLabel');
+        const privateInput = $('#orderPrivateName');
+        const hint = $('#ruleLinkHint');
+
+        if (cat === '公车') {
+          privateField.classList.add('hidden');
+          hint.textContent = '公车自动继承所选厂商交稿方式、模板与长期肾码';
+        } else if (cat === '私家车') {
+          privateField.classList.remove('hidden');
+          privateLabel.textContent = '私家车名称';
+          privateInput.placeholder = '输入私家车名称 / 车头昵称';
+          hint.textContent = '默认未付，记得填交肾 DDL，可单独上传本车肾码';
+        } else {
+          privateField.classList.remove('hidden');
+          privateLabel.textContent = 'PY 群名备注';
+          privateInput.placeholder = '输入 PY 群名或车头备注';
+          hint.textContent = '默认未付，记得填交肾 DDL，可单独上传本车肾码';
+        }
+
+        const ruleId = $('#orderRuleSelect').value;
+        const isCustom = ruleId === '__custom__';
+        $('#customVendorField').classList.toggle('hidden', !isCustom);
+
+        const rule = !isCustom ? state.rules.find(r => r.id === ruleId) : null;
+
+        if (applyRuleDefaults) {
+          // 若规则配置了默认 QQ 群号，自动带出；切换至未配群号规则时，不清空用户手动输入的群号
+          const qqInput = $('#orderQqGroup');
+          const ruleQq = (rule && rule.qqGroup) ? String(rule.qqGroup).trim() : '';
+          if (ruleQq) {
+            qqInput.value = ruleQq;
+            ui.lastAutoFilledQq = ruleQq;
+          } else if (ui.lastAutoFilledQq && qqInput.value === ui.lastAutoFilledQq) {
+            qqInput.value = '';
+            ui.lastAutoFilledQq = '';
+          }
+
+          if (cat === '公车') {
+            if (rule) {
+              $('#orderDeliveryMethod').value = rule.deliveryMethod || 'email';
+              setOrderPaidUI(Boolean(rule.instantPay));
+              if (rule.instantPay) {
+                $('#orderPayType').value = '全款';
+              }
+            } else {
+              $('#orderDeliveryMethod').value = 'email';
+              setOrderPaidUI(false);
+            }
+          } else {
+            if (rule) {
+              $('#orderDeliveryMethod').value = rule.deliveryMethod || (cat === 'PY车' ? 'group' : 'email');
+            } else {
+              $('#orderDeliveryMethod').value = cat === 'PY车' ? 'group' : 'email';
+            }
+            setOrderPaidUI(false);
+            if (!$('#orderPayDDL').value) {
+              $('#orderPayDDL').value = todayStr(5);
+            }
+          }
+        } else if (cat !== '公车' && !ui.orderModalPaid) {
+          $('#orderPayDDLField').style.opacity = '1';
+        }
+
+        syncDeliveryLinkField();
+        syncOrderQrHint(rule);
+      }
+
+      function syncDeliveryLinkField() {
+        const method = $('#orderDeliveryMethod').value;
+        $('#submitLinkField').classList.toggle('hidden', method !== 'group');
+      }
+
+      function setOrderPaidUI(isPaid) {
+        ui.orderModalPaid = Boolean(isPaid);
+        $$('#orderPaidSelector .radio-pill-btn').forEach(btn => {
+          btn.classList.toggle('selected', (btn.dataset.val === '1') === ui.orderModalPaid);
+        });
+        const shouldDim = ui.orderModalPaid && ui.orderModalCat === '公车';
+        $('#orderPayDDLField').style.opacity = shouldDim ? '0.45' : '1';
+      }
+
+      function syncOrderQrHint(rule) {
+        const hasRuleQr = Boolean(rule && rule.qrImage);
+        const statusHint = $('#orderQrStatusHint');
+        if (hasRuleQr && ui.orderModalCat === '公车') {
+          statusHint.textContent = `已自动继承「${rule.vendor}」长期固定肾码`;
+        } else if (hasRuleQr) {
+          statusHint.textContent = `厂商有长期肾码，上传本车肾码将优先展示`;
+        } else {
+          statusHint.textContent = '厂商未设长期肾码，可在此上传本车专属肾码';
+        }
+      }
+
+      const EMPTY_PUSH_SVG = `<svg class="ico" viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/><circle cx="9" cy="10" r="1.5"/><path d="m20.5 15.5-5-4.5L6 19.5"/></svg>`;
+      const EMPTY_QR_SVG = `<svg class="ico" viewBox="0 0 24 24"><rect x="4" y="4" width="6" height="6" rx="1"/><rect x="14" y="4" width="6" height="6" rx="1"/><rect x="4" y="14" width="6" height="6" rx="1"/><path d="M14 14h2v2h-2zM18 14h2v2h-2zM16 16h2v2h-2zM14 18h2v2h-2zM18 18h2v2h-2z"/></svg>`;
+
+      async function renderUploadPreview(previewSel, removeBtnSel, imgRef, emptySvg) {
+        const box = $(previewSel);
+        const remBtn = $(removeBtnSel);
+        if (!imgRef) {
+          box.innerHTML = emptySvg;
+          remBtn.classList.add('hidden');
+          return;
+        }
+        remBtn.classList.remove('hidden');
+        const src = getCachedImageSrc(imgRef) || await ensureImageLoaded(imgRef);
+        if (src) {
+          box.innerHTML = `<img src="${src}" alt="预览图" />`;
+        } else {
+          box.innerHTML = emptySvg;
+        }
+      }
+
+      async function openOrderModal(orderId = null) {
+        const isEdit = Boolean(orderId);
+        const order = isEdit ? state.orders.find(o => o.id === orderId) : null;
+
+        $('#orderModalTitle').textContent = isEdit ? '编辑拼车订单' : '登记新车';
+        $('#orderId').value = order ? order.id : '';
+        ui.lastAutoFilledQq = '';
+
+        ui.orderModalCat = order ? order.category : '公车';
+        populateRuleSelect(ui.orderModalCat, order ? (order.ruleId || '__custom__') : '');
+
+        if (order) {
+          if (!order.ruleId || !state.rules.some(r => r.id === order.ruleId)) {
+            $('#orderRuleSelect').value = '__custom__';
+          }
+          $('#orderCustomVendor').value = order.vendor || '';
+          $('#orderPrivateName').value = order.privateName || '';
+          $('#orderQqGroup').value = order.qqGroup || '';
+          $('#orderCarNo').value = order.carNo || '';
+          $('#orderCraft').value = order.craft || order.name || '';
+          $('#orderSlots').value = order.slots || '';
+          $('#orderDeliveryMethod').value = order.deliveryMethod || 'email';
+          $('#orderSubmitLink').value = order.submitLink || '';
+          $('#orderArtReady').value = order.artReady ? '1' : '0';
+          $('#orderDesignBy').value = order.designBy || 'self';
+          $('#orderDesignDone').value = order.designDone ? '1' : '0';
+          $('#orderSubmitDDL').value = order.submitDDL || '';
+          $('#orderSubmitted').checked = Boolean(order.submitted);
+          $('#orderAmount').value = order.amount !== undefined && order.amount !== '' ? order.amount : '';
+          $('#orderPayType').value = order.payType || '全款';
+          setOrderPaidUI(Boolean(order.paid));
+          $('#orderPayDDL').value = order.payDDL || '';
+          ui.orderModalPushImg = order.pushImage || '';
+          ui.orderModalCustomQr = order.customQr || '';
+          syncOrderModalCategoryUI(false);
+        } else {
+          $('#orderCustomVendor').value = '';
+          $('#orderPrivateName').value = '';
+          $('#orderQqGroup').value = '';
+          $('#orderCarNo').value = '';
+          $('#orderCraft').value = '';
+          $('#orderSlots').value = '';
+          $('#orderSubmitLink').value = '';
+          $('#orderArtReady').value = '0';
+          $('#orderDesignBy').value = 'self';
+          $('#orderDesignDone').value = '0';
+          $('#orderSubmitDDL').value = todayStr(7);
+          $('#orderSubmitted').checked = false;
+          $('#orderAmount').value = '';
+          $('#orderPayType').value = '全款';
+          $('#orderPayDDL').value = todayStr(5);
+          ui.orderModalPushImg = '';
+          ui.orderModalCustomQr = '';
+          syncOrderModalCategoryUI(true);
+        }
+
+        openModal('orderModal');
+        renderUploadPreview('#orderPushPreview', '#btnRemovePushImg', ui.orderModalPushImg, EMPTY_PUSH_SVG);
+        renderUploadPreview('#orderQrPreview', '#btnRemoveOrderQr', ui.orderModalCustomQr, EMPTY_QR_SVG);
+        setTimeout(() => $('#orderCraft').focus(), 120);
+      }
+
+      async function handleSaveOrder() {
+        const carNo = $('#orderCarNo').value.trim();
+        const craft = $('#orderCraft').value.trim();
+        const slots = $('#orderSlots').value.trim();
+
+        if (!craft) {
+          showToast('请填写制品 & 工艺', true);
+          $('#orderCraft').focus();
+          return;
+        }
+
+        const existingId = $('#orderId').value;
+        const ruleSelectVal = $('#orderRuleSelect').value;
+        const rule = ruleSelectVal !== '__custom__' ? state.rules.find(r => r.id === ruleSelectVal) : null;
+        const vendor = rule ? rule.vendor : $('#orderCustomVendor').value.trim();
+
+        const pushImgId = ui.orderModalPushImg ? await storeImageDataUrl(ui.orderModalPushImg) : '';
+        const customQrId = ui.orderModalCustomQr ? await storeImageDataUrl(ui.orderModalCustomQr) : '';
+        const displayName = formatOrderDisplayName({ carNo, craft, slots });
+
+        const payload = {
+          id: existingId || uid('ord'),
+          isSample: existingId ? Boolean(state.orders.find(o => o.id === existingId)?.isSample) : false,
+          category: ui.orderModalCat,
+          ruleId: rule ? rule.id : '',
+          vendor,
+          privateName: ui.orderModalCat === '公车' ? '' : $('#orderPrivateName').value.trim(),
+          carNo,
+          craft,
+          slots,
+          name: displayName,
+          qqGroup: $('#orderQqGroup').value.trim(),
+          pushImage: pushImgId,
+          deliveryMethod: $('#orderDeliveryMethod').value,
+          submitLink: $('#orderSubmitLink').value.trim(),
+          artReady: $('#orderArtReady').value === '1',
+          designBy: $('#orderDesignBy').value,
+          designDone: $('#orderDesignDone').value === '1',
+          submitDDL: $('#orderSubmitDDL').value,
+          submitted: $('#orderSubmitted').checked,
+          amount: parseFloat($('#orderAmount').value) || 0,
+          payType: $('#orderPayType').value || '全款',
+          paid: ui.orderModalPaid,
+          payDDL: ui.orderModalPaid ? '' : $('#orderPayDDL').value,
+          customQr: customQrId,
+          createdAt: existingId
+            ? (state.orders.find(o => o.id === existingId)?.createdAt || Date.now())
+            : Date.now()
+        };
+
+        const prevOrders = [...state.orders];
+        if (existingId) {
+          const idx = state.orders.findIndex(o => o.id === existingId);
+          if (idx >= 0) state.orders[idx] = payload;
+        } else {
+          state.orders.unshift(payload);
+        }
+
+        if (!(await persistLocalState())) {
+          state.orders = prevOrders;
+          return;
+        }
+
+        closeModal('orderModal');
+        renderAll();
+        showToast(existingId ? '订单已更新' : '已登记新车');
+      }
+
+      // ---------- Settings, Vendor Rules & Cloud Sync Modal ----------
+      function openSettingsModal(tab = 'profile') {
+        $('#profileCn').value = state.profile.cn || '';
+        $('#profileQq').value = state.profile.qq || '';
+        $('#profileAddress').value = state.profile.address || '';
+        $('#profileMailClient').value = MAIL_CLIENTS[state.profile.mailClient] ? state.profile.mailClient : 'qq';
+        $('#ghOwner').value = ghConfig.owner || '';
+        $('#ghRepo').value = ghConfig.repo || '';
+        $('#ghToken').value = ghConfig.token || '';
+        switchSettingsTab(tab);
+        $('#ruleEditorBox').classList.add('hidden');
+        renderRulesList();
+        refreshSyncStatusUI();
+        updateSyncSettingsSummary();
+        openModal('settingsModal');
+      }
+
+      function switchSettingsTab(tab) {
+        ui.settingsTab = tab;
+        $$('.modal-tab').forEach(b => b.classList.toggle('active', b.dataset.stab === tab));
+        $('#settingsTabProfile').classList.toggle('hidden', tab !== 'profile');
+        $('#settingsTabRules').classList.toggle('hidden', tab !== 'rules');
+        $('#settingsTabSync').classList.toggle('hidden', tab !== 'sync');
+        if (tab === 'sync') {
+          updateSyncSettingsSummary();
+        }
+      }
+
+      function renderRulesList() {
+        const box = $('#rulesListContainer');
+        if (state.rules.length === 0) {
+          box.innerHTML = `<div style="padding:20px; text-align:center; color:var(--ink-muted);">暂无厂商规则，请点击右上角新增</div>`;
+          return;
+        }
+
+        box.innerHTML = state.rules.map(r => {
+          const catClass = r.category === '公车' ? 'cat-public' : r.category === '私家车' ? 'cat-private' : 'cat-py';
+          const groupNote = r.bodyTpl ? escapeHtml(r.bodyTpl) : '默认突出显示 QQ 群号一键复制与群内交稿链接';
+          return `
+            <div class="rule-item" data-rule-id="${escapeHtml(r.id)}">
+              <div class="rule-info">
+                <div class="rule-head">
+                  <span class="tag-pill ${catClass}">${escapeHtml(r.category)}</span>
+                  <span class="rule-name">${escapeHtml(r.vendor)}</span>
+                  <span class="tag-pill">${r.deliveryMethod === 'email' ? '固定邮箱交稿' : '群内链接交稿'}</span>
+                  ${r.qqGroup ? `<span class="tag-pill mono">群 ${escapeHtml(r.qqGroup)}</span>` : ''}
+                  ${r.instantPay ? '<span class="tag-pill" style="background:var(--ok-bg); color:var(--ok-text);">立肾默认已付</span>' : ''}
+                  ${r.qrImage ? '<span class="tag-pill">已挂长期肾码</span>' : ''}
+                </div>
+                <div class="rule-desc">
+                  ${r.deliveryMethod === 'email'
+                    ? (r.email ? `收件：${escapeHtml(r.email)} · 标题模板：${escapeHtml(r.subjectTpl || '默认')}` : `标题模板：${escapeHtml(r.subjectTpl || '默认')}（未填收件邮箱）`)
+                    : groupNote
+                  }
+                </div>
+              </div>
+              <div style="display:flex; align-items:center; gap:4px; flex-shrink:0;">
+                ${r.qrImage ? `<button type="button" class="mini-icon-btn" data-raction="preview-qr" title="查看长期肾码"><svg class="ico ico-sm" viewBox="0 0 24 24"><rect x="4" y="4" width="6" height="6" rx="1"/><rect x="14" y="4" width="6" height="6" rx="1"/><rect x="4" y="14" width="6" height="6" rx="1"/><path d="M14 14h2v2h-2zM18 14h2v2h-2zM16 16h2v2h-2zM14 18h2v2h-2zM18 18h2v2h-2z"/></svg></button>` : ''}
+                <button type="button" class="mini-icon-btn" data-raction="edit-rule" title="编辑规则">
+                  <svg class="ico ico-sm" viewBox="0 0 24 24"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
+                </button>
+                <button type="button" class="mini-icon-btn danger" data-raction="delete-rule" title="删除规则">
+                  <svg class="ico ico-sm" viewBox="0 0 24 24"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4.5A1.5 1.5 0 0 1 10.5 3h3A1.5 1.5 0 0 1 15 4.5V7"/></svg>
+                </button>
+              </div>
+            </div>
+          `;
+        }).join('');
+      }
+
+      function openRuleEditor(ruleId = null) {
+        const rule = ruleId ? state.rules.find(r => r.id === ruleId) : null;
+        $('#ruleEditorTitle').textContent = rule ? `编辑规则：${rule.category} - ${rule.vendor}` : '新增厂商规则';
+        $('#ruleId').value = rule ? rule.id : '';
+        $('#ruleCategory').value = rule ? rule.category : '公车';
+        $('#ruleVendor').value = rule ? rule.vendor : '';
+        $('#ruleDeliveryMethod').value = rule ? rule.deliveryMethod : 'email';
+        $('#ruleInstantPay').checked = rule ? Boolean(rule.instantPay) : false;
+        $('#ruleQqGroup').value = rule ? (rule.qqGroup || '') : '';
+        $('#ruleEmail').value = rule ? (rule.email || '') : '';
+        $('#ruleSubjectTpl').value = rule ? (rule.subjectTpl || '') : '{{CN}}+{{QQ}}+{{工艺}}+{{车号}}+{{图坑}}';
+        $('#ruleBodyTpl').value = rule ? (rule.bodyTpl || '') : 'QQ：{{QQ}}\n数量/图坑：{{图坑}}\n制品与工艺：{{工艺}}\n车号：{{车号}}\n收件地址：{{地址}}';
+        ui.ruleEditorQr = rule ? (rule.qrImage || '') : '';
+
+        syncRuleEmailFields();
+        renderUploadPreview('#ruleQrPreview', '#btnRemoveRuleQr', ui.ruleEditorQr, EMPTY_QR_SVG);
+        $('#ruleEditorBox').classList.remove('hidden');
+        $('#ruleVendor').focus();
+      }
+
+      function syncRuleEmailFields() {
+        const isEmail = $('#ruleDeliveryMethod').value === 'email';
+        $('#ruleEmailFieldsWrap').classList.toggle('hidden', !isEmail);
+      }
+
+      async function handleSaveRule() {
+        const vendor = $('#ruleVendor').value.trim();
+        if (!vendor) {
+          showToast('请填写厂商名称', true);
+          $('#ruleVendor').focus();
+          return;
+        }
+        const existingId = $('#ruleId').value;
+        const qrId = ui.ruleEditorQr ? await storeImageDataUrl(ui.ruleEditorQr) : '';
+
+        const payload = {
+          id: existingId || uid('rule'),
+          category: $('#ruleCategory').value,
+          vendor,
+          deliveryMethod: $('#ruleDeliveryMethod').value,
+          qqGroup: $('#ruleQqGroup').value.trim(),
+          email: $('#ruleEmail').value.trim(),
+          subjectTpl: $('#ruleSubjectTpl').value.trim(),
+          bodyTpl: $('#ruleBodyTpl').value,
+          instantPay: $('#ruleInstantPay').checked,
+          qrImage: qrId
+        };
+
+        const prevRules = [...state.rules];
+        if (existingId) {
+          const idx = state.rules.findIndex(r => r.id === existingId);
+          if (idx >= 0) state.rules[idx] = payload;
+        } else {
+          state.rules.push(payload);
+        }
+
+        if (!(await persistLocalState())) {
+          state.rules = prevRules;
+          return;
+        }
+
+        $('#ruleEditorBox').classList.add('hidden');
+        renderRulesList();
+        renderAll();
+        showToast(existingId ? '厂商规则已更新' : '已新增厂商规则');
+      }
+
+      // ---------- Lightbox & QR Viewer ----------
+      async function openViewer({ title, sub, imgRef, qrOrder = null }) {
+        $('#viewerTitle').textContent = title;
+        $('#viewerSub').textContent = sub || '';
+
+        const box = $('#viewerImgBox');
+        const cachedSrc = getCachedImageSrc(imgRef);
+
+        if (cachedSrc) {
+          box.innerHTML = `<img src="${cachedSrc}" alt="${escapeHtml(title)}" />`;
+        } else {
+          box.innerHTML = `<div style="display:flex; flex-direction:column; align-items:center; gap:8px; color:var(--ink-muted);"><svg class="ico ico-lg is-spinning" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-6.2-8.56"/></svg><span style="font-size:12px;">正在从云端拉取高清原图…</span></div>`;
+        }
+
+        const metaBar = $('#viewerQrMeta');
+        if (qrOrder) {
+          metaBar.classList.remove('hidden');
+          metaBar.innerHTML = `
+            <div>
+              <div style="font-size:13px; font-weight:700;" class="tabular">${escapeHtml(qrOrder.payType)} ${formatCurrency(qrOrder.amount)}</div>
+              <div style="font-size:11.5px; color:var(--ink-muted);">${qrOrder.paid ? '状态：已付' : '状态：待付'}${qrOrder.payDDL && !qrOrder.paid ? ' · DDL ' + escapeHtml(qrOrder.payDDL) : ''}</div>
+            </div>
+            <button type="button" class="act-btn ${qrOrder.paid ? '' : 'primary-act'}" id="btnViewerTogglePaid">
+              ${qrOrder.paid ? '标记为未付' : '扫完 · 标记已付'}
+            </button>
+          `;
+          $('#btnViewerTogglePaid').onclick = async () => {
+            qrOrder.paid = !qrOrder.paid;
+            await persistLocalState();
+            renderAll();
+            openViewer({ title, sub, imgRef, qrOrder });
+            showToast(qrOrder.paid ? '已标记为已付全款/款项' : '已恢复为未付状态');
+          };
+        } else {
+          metaBar.classList.add('hidden');
+          metaBar.innerHTML = '';
+        }
+
+        openModal('viewerModal');
+
+        if (!cachedSrc && imgRef) {
+          const loaded = await ensureImageLoaded(imgRef);
+          if (loaded) {
+            box.innerHTML = `<img src="${loaded}" alt="${escapeHtml(title)}" />`;
+          } else {
+            box.innerHTML = `<div style="color:var(--ink-muted); font-size:13px; text-align:center;">图片暂未下载到本地（请联网后重试）</div>`;
+          }
+        }
+      }
+
+      // ---------- JSON Backup & Restore ----------
+      async function exportBackupJson() {
+        const refIds = collectReferencedImageIds(state.rules, state.orders);
+        const imagesBundle = {};
+        for (const id of refIds) {
+          const src = getCachedImageSrc(id) || (await idb.getImage(id))?.dataUrl;
+          if (src) imagesBundle[id] = src;
+        }
+
+        const payload = {
+          app: 'pinche-ledger',
+          version: 2,
+          exportedAt: new Date().toISOString(),
+          data: {
+            profile: state.profile,
+            rules: state.rules,
+            orders: state.orders,
+            updatedAt: state.updatedAt
+          },
+          images: imagesBundle
+        };
+        const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json;charset=utf-8' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `烫色纸片拼车备份_${todayStr()}.json`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+        showToast(`已导出完整备份（含 ${Object.keys(imagesBundle).length} 张高清图，不含云端 Token）`);
+      }
+
+      function handleRestoreJson(file) {
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = async (e) => {
+          try {
+            const parsed = JSON.parse(e.target.result);
+            const data = parsed.data || parsed;
+            if (!data || !Array.isArray(data.orders) || !Array.isArray(data.rules)) {
+              throw new Error('文件格式不匹配');
+            }
+            const prevState = JSON.parse(JSON.stringify(state));
+
+            if (parsed.images && typeof parsed.images === 'object') {
+              for (const [imgId, dataUrl] of Object.entries(parsed.images)) {
+                if (isImageId(imgId) && isDataUrl(dataUrl)) {
+                  await idb.putImage(imgId, dataUrl);
+                  imageCache.set(imgId, dataUrl);
+                }
+              }
+            }
+
+            state = {
+              profile: normalizeProfile(data.profile),
+              rules: data.rules,
+              orders: data.orders,
+              updatedAt: Date.now()
+            };
+            await normalizeImagesToIds(state.rules, state.orders);
+
+            if (!(await persistLocalState())) {
+              state = prevState;
+              return;
+            }
+            renderAll();
+            showToast(`恢复成功：共载入 ${state.orders.length} 条订单与 ${state.rules.length} 条规则`);
+          } catch (err) {
+            console.error(err);
+            showToast('备份文件解析失败，请确认是有效的 .json 备份', true);
+          }
+        };
+        reader.readAsText(file);
+      }
+
+      // ---------- Event Listeners Binding ----------
+      function bindEvents() {
+        window.addEventListener('online', () => {
+          refreshSyncStatusUI();
+          if (isGhConfigured()) {
+            runSmartSync({ silent: true, mode: 'smart' });
+          }
+        });
+        window.addEventListener('offline', () => {
+          ui.syncStatus = 'offline';
+          refreshSyncStatusUI();
+        });
+
+        document.addEventListener('click', (e) => {
+          if (!e.target.closest('.split-mail-wrap')) {
+            closeAllMailDropdowns();
+          }
+        });
+
+        // Segmented view switcher
+        $$('.seg-btn').forEach(btn => {
+          btn.addEventListener('click', () => {
+            ui.view = btn.dataset.view;
+            renderAll();
+          });
+        });
+
+        // Category pills
+        $$('#categoryPills .chip-btn[data-cat]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            ui.category = btn.dataset.cat;
+            renderAll();
+          });
+        });
+
+        // Clear sample orders (if any legacy samples exist)
+        $('#btnClearSamples').addEventListener('click', async () => {
+          state.orders = state.orders.filter(o => !o.isSample);
+          await persistLocalState();
+          renderAll();
+          showToast('已清空示例数据');
+        });
+
+        // Search
+        $('#searchInput').addEventListener('input', (e) => {
+          ui.search = e.target.value;
+          renderToolbarState();
+          renderOrdersGrid();
+          triggerLazyLoadVisibleImages();
+        });
+
+        $('#btnClearSearch').addEventListener('click', () => {
+          ui.search = '';
+          $('#searchInput').value = '';
+          renderToolbarState();
+          renderOrdersGrid();
+          triggerLazyLoadVisibleImages();
+        });
+
+        // Island primary & utility buttons
+        $('#btnSyncStatus').addEventListener('click', () => {
+          if (!isGhConfigured()) {
+            openSettingsModal('sync');
+          } else {
+            runSmartSync({ silent: false, mode: 'smart' });
+          }
+        });
+        $('#btnNewOrder').addEventListener('click', () => openOrderModal(null));
+        $('#btnOpenSettings').addEventListener('click', () => openSettingsModal('profile'));
+        $('#btnExportAllIcs').addEventListener('click', () => {
+          exportOrdersToIcs(state.orders, `烫色纸片全部未完成DDL_${todayStr()}.ics`);
+        });
+        $('#btnBackupJson').addEventListener('click', exportBackupJson);
+        $('#btnRestoreJson').addEventListener('click', () => {
+          $('#restoreFileInput').value = '';
+          $('#restoreFileInput').click();
+        });
+        $('#restoreFileInput').addEventListener('change', (e) => {
+          handleRestoreJson(e.target.files?.[0]);
+        });
+
+        // Modal close buttons & backdrop click
+        $$('[data-close]').forEach(btn => {
+          btn.addEventListener('click', () => closeModal(btn.dataset.close));
+        });
+        $$('.modal-backdrop').forEach(backdrop => {
+          backdrop.addEventListener('click', (e) => {
+            if (e.target === backdrop) closeModal(backdrop.id);
+          });
+        });
+        document.addEventListener('keydown', (e) => {
+          if (e.key === 'Escape') {
+            closeAllMailDropdowns();
+            $$('.modal-backdrop.open').forEach(m => m.classList.remove('open'));
+          }
+        });
+
+        // Conflict resolution actions
+        $('#btnConflictUseRemote').addEventListener('click', async () => {
+          const remote = ui.pendingConflict;
+          closeModal('conflictModal');
+          ui.pendingConflict = null;
+          if (remote) {
+            await applyRemoteDataToLocal(remote);
+            ui.syncStatus = 'synced';
+            refreshSyncStatusUI();
+            showToast('已以云端为准拉取并刷新本地数据');
+          } else {
+            await runSmartSync({ silent: false, mode: 'force-pull' });
+          }
+        });
+
+        $('#btnConflictUseLocal').addEventListener('click', async () => {
+          closeModal('conflictModal');
+          ui.pendingConflict = null;
+          await runSmartSync({ silent: false, mode: 'force-push' });
+        });
+
+        // Order modal interactions
+        $$('#orderCatSelector .radio-pill-btn').forEach(btn => {
+          btn.addEventListener('click', () => {
+            ui.orderModalCat = btn.dataset.val;
+            populateRuleSelect(ui.orderModalCat);
+            syncOrderModalCategoryUI(true);
+          });
+        });
+
+        $('#orderRuleSelect').addEventListener('change', () => {
+          syncOrderModalCategoryUI(true);
+        });
+
+        $('#orderDeliveryMethod').addEventListener('change', syncDeliveryLinkField);
+
+        $$('#orderPaidSelector .radio-pill-btn').forEach(btn => {
+          btn.addEventListener('click', () => setOrderPaidUI(btn.dataset.val === '1'));
+        });
+
+        $('#orderPushInput').addEventListener('change', async (e) => {
+          const file = e.target.files?.[0];
+          if (!file) return;
+          try {
+            const highResDataUrl = await compressImageFile(file, 'push');
+            ui.orderModalPushImg = await storeImageDataUrl(highResDataUrl);
+            renderUploadPreview('#orderPushPreview', '#btnRemovePushImg', ui.orderModalPushImg, EMPTY_PUSH_SVG);
+            showToast('高清推车图已保存');
+          } catch (err) {
+            showToast(err.message || '图片处理失败', true);
+          }
+          e.target.value = '';
+        });
+
+        $('#btnRemovePushImg').addEventListener('click', () => {
+          ui.orderModalPushImg = '';
+          renderUploadPreview('#orderPushPreview', '#btnRemovePushImg', '', EMPTY_PUSH_SVG);
+        });
+
+        $('#orderQrInput').addEventListener('change', async (e) => {
+          const file = e.target.files?.[0];
+          if (!file) return;
+          try {
+            const hdQrDataUrl = await compressImageFile(file, 'qr');
+            ui.orderModalCustomQr = await storeImageDataUrl(hdQrDataUrl);
+            renderUploadPreview('#orderQrPreview', '#btnRemoveOrderQr', ui.orderModalCustomQr, EMPTY_QR_SVG);
+            showToast('本车专属肾码已保存');
+          } catch (err) {
+            showToast(err.message || '肾码图片处理失败', true);
+          }
+          e.target.value = '';
+        });
+
+        $('#btnRemoveOrderQr').addEventListener('click', () => {
+          ui.orderModalCustomQr = '';
+          renderUploadPreview('#orderQrPreview', '#btnRemoveOrderQr', '', EMPTY_QR_SVG);
+        });
+
+        $('#btnSaveOrder').addEventListener('click', handleSaveOrder);
+        $('#orderForm').addEventListener('submit', (e) => {
+          e.preventDefault();
+          handleSaveOrder();
+        });
+
+        // Settings modal interactions
+        $$('.modal-tab').forEach(btn => {
+          btn.addEventListener('click', () => switchSettingsTab(btn.dataset.stab));
+        });
+
+        $('#btnSaveProfile').addEventListener('click', async () => {
+          state.profile = normalizeProfile({
+            cn: $('#profileCn').value.trim(),
+            qq: $('#profileQq').value.trim(),
+            address: $('#profileAddress').value.trim(),
+            mailClient: $('#profileMailClient').value
+          });
+          if (await persistLocalState()) {
+            renderAll();
+            showToast('基础信息已保存，所有交稿模板与默认邮箱已同步');
+          }
+        });
+
+        // Cloud sync config buttons
+        $('#btnToggleTokenVis').addEventListener('click', () => {
+          const input = $('#ghToken');
+          input.type = input.type === 'password' ? 'text' : 'password';
+        });
+
+        $('#btnSaveSyncConfig').addEventListener('click', () => {
+          ghConfig.owner = $('#ghOwner').value.trim();
+          ghConfig.repo = $('#ghRepo').value.trim();
+          ghConfig.token = $('#ghToken').value.trim();
+          saveGhConfig();
+          refreshSyncStatusUI();
+          showToast(isGhConfigured() ? '云端同步配置已保存在本机' : '已切换回本地模式');
+        });
+
+        $('#btnTestGithub').addEventListener('click', testGithubConnection);
+
+        $('#btnForcePushCloud').addEventListener('click', async () => {
+          ghConfig.owner = $('#ghOwner').value.trim();
+          ghConfig.repo = $('#ghRepo').value.trim();
+          ghConfig.token = $('#ghToken').value.trim();
+          if (!isGhConfigured()) {
+            showToast('请先填写完整的 GitHub 同步配置', true);
+            return;
+          }
+          saveGhConfig();
+          if (!confirm('确定将当前设备的所有数据与图片上传并覆盖 GitHub 云端数据吗？')) return;
+          await runSmartSync({ silent: false, mode: 'force-push' });
+        });
+
+        $('#btnForcePullCloud').addEventListener('click', async () => {
+          ghConfig.owner = $('#ghOwner').value.trim();
+          ghConfig.repo = $('#ghRepo').value.trim();
+          ghConfig.token = $('#ghToken').value.trim();
+          if (!isGhConfigured()) {
+            showToast('请先填写完整的 GitHub 同步配置', true);
+            return;
+          }
+          saveGhConfig();
+          if (!confirm('确定从 GitHub 云端拉取数据并覆盖当前设备本地数据吗？')) return;
+          await runSmartSync({ silent: false, mode: 'force-pull' });
+        });
+
+        // Rules editor
+        $('#btnAddNewRule').addEventListener('click', () => openRuleEditor(null));
+        $('#btnCancelRuleEdit').addEventListener('click', () => $('#ruleEditorBox').classList.add('hidden'));
+        $('#btnCancelRuleEdit2').addEventListener('click', () => $('#ruleEditorBox').classList.add('hidden'));
+        $('#ruleDeliveryMethod').addEventListener('change', syncRuleEmailFields);
+        $('#btnSaveRule').addEventListener('click', handleSaveRule);
+
+        $('#ruleSubjectTpl').addEventListener('focus', () => { ui.lastTplFocus = 'ruleSubjectTpl'; });
+        $('#ruleBodyTpl').addEventListener('focus', () => { ui.lastTplFocus = 'ruleBodyTpl'; });
+
+        $$('.var-chip').forEach(chip => {
+          chip.addEventListener('click', () => {
+            const targetEl = $(`#${ui.lastTplFocus}`) || $('#ruleBodyTpl');
+            const v = chip.dataset.var;
+            const start = targetEl.selectionStart ?? targetEl.value.length;
+            const end = targetEl.selectionEnd ?? targetEl.value.length;
+            targetEl.value = targetEl.value.slice(0, start) + v + targetEl.value.slice(end);
+            targetEl.focus();
+            targetEl.setSelectionRange(start + v.length, start + v.length);
+          });
+        });
+
+        $('#ruleQrInput').addEventListener('change', async (e) => {
+          const file = e.target.files?.[0];
+          if (!file) return;
+          try {
+            const hdQrDataUrl = await compressImageFile(file, 'qr');
+            ui.ruleEditorQr = await storeImageDataUrl(hdQrDataUrl);
+            renderUploadPreview('#ruleQrPreview', '#btnRemoveRuleQr', ui.ruleEditorQr, EMPTY_QR_SVG);
+            showToast('长期肾码已保存');
+          } catch (err) {
+            showToast(err.message || '图片处理失败', true);
+          }
+          e.target.value = '';
+        });
+
+        $('#btnRemoveRuleQr').addEventListener('click', () => {
+          ui.ruleEditorQr = '';
+          renderUploadPreview('#ruleQrPreview', '#btnRemoveRuleQr', '', EMPTY_QR_SVG);
+        });
+
+        // Delegate rule list actions
+        $('#rulesListContainer').addEventListener('click', async (e) => {
+          const btn = e.target.closest('[data-raction]');
+          if (!btn) return;
+          const item = btn.closest('[data-rule-id]');
+          const ruleId = item?.dataset.ruleId;
+          const rule = state.rules.find(r => r.id === ruleId);
+          if (!rule) return;
+
+          const act = btn.dataset.raction;
+          if (act === 'edit-rule') {
+            openRuleEditor(ruleId);
+          } else if (act === 'delete-rule') {
+            if (confirm(`确定删除厂商规则「${rule.category} - ${rule.vendor}」吗？`)) {
+              state.rules = state.rules.filter(r => r.id !== ruleId);
+              await persistLocalState();
+              renderRulesList();
+              renderAll();
+              showToast('规则已删除');
+            }
+          } else if (act === 'preview-qr' && rule.qrImage) {
+            openViewer({
+              title: `${rule.vendor} · 长期固定肾码`,
+              sub: `${rule.category}预设长期肾码`,
+              imgRef: rule.qrImage
+            });
+          }
+        });
+
+        // Delegate card workspace actions
+        $('#ordersGrid').addEventListener('click', async (e) => {
+          const actEl = e.target.closest('[data-action]');
+          if (!actEl) return;
+          const card = actEl.closest('[data-order-id]');
+          const orderId = card?.dataset.orderId;
+          const order = state.orders.find(o => o.id === orderId);
+          if (!order) return;
+
+          const action = actEl.dataset.action;
+          const displayName = getOrderDisplayName(order);
+
+          if (action === 'toggle-mail-menu') {
+            e.stopPropagation();
+            const wrap = actEl.closest('.split-mail-wrap');
+            const menu = $('.mail-dropdown-menu', wrap);
+            const wasOpen = menu.classList.contains('open');
+            closeAllMailDropdowns();
+            if (!wasOpen) {
+              menu.classList.add('open');
+              card.classList.add('has-open-menu');
+            }
+            return;
+          }
+
+          if (action === 'send-mail') {
+            e.stopPropagation();
+            const clientKey = actEl.dataset.mailClient || state.profile.mailClient || 'qq';
+            closeAllMailDropdowns();
+            triggerEmailSubmission(order, clientKey);
+            return;
+          }
+
+          if (action === 'preview-push') {
+            if (!order.pushImage) {
+              showToast('该车暂未上传推车图，可在编辑中补充');
+              return;
+            }
+            openViewer({
+              title: displayName,
+              sub: `${order.category}${order.vendor ? ' · ' + order.vendor : ''}${order.qqGroup ? ' · 群 ' + order.qqGroup : ''}`,
+              imgRef: order.pushImage
+            });
+          } else if (action === 'edit-order') {
+            openOrderModal(order.id);
+          } else if (action === 'delete-order') {
+            if (confirm(`确定删除订单「${displayName}」吗？`)) {
+              state.orders = state.orders.filter(o => o.id !== order.id);
+              await persistLocalState();
+              renderAll();
+              showToast('已删除订单');
+            }
+          } else if (action === 'toggle-art') {
+            order.artReady = !order.artReady;
+            await persistLocalState();
+            renderAll();
+          } else if (action === 'toggle-design-by') {
+            order.designBy = order.designBy === 'self' ? 'artist' : 'self';
+            await persistLocalState();
+            renderAll();
+          } else if (action === 'toggle-design-done') {
+            order.designDone = !order.designDone;
+            await persistLocalState();
+            renderAll();
+          } else if (action === 'toggle-submitted') {
+            order.submitted = !order.submitted;
+            await persistLocalState();
+            renderAll();
+            showToast(order.submitted ? '已标记为已交稿，解除交稿预警' : '已恢复为待交稿');
+          } else if (action === 'toggle-paid') {
+            order.paid = !order.paid;
+            await persistLocalState();
+            renderAll();
+            showToast(order.paid ? '已标记为已交肾' : '已恢复为待交肾');
+          } else if (action === 'copy-email-text') {
+            const { fullText } = buildOrderEmailData(order);
+            copyText(fullText, '已复制完整交稿文案（含收件人、标题与正文）');
+          } else if (action === 'copy-qq-group') {
+            if (!order.qqGroup) {
+              showToast('该订单未填写 QQ 群号，请先编辑补充', true);
+              return;
+            }
+            copyText(order.qqGroup, `已复制 QQ 群号：${order.qqGroup}`);
+          } else if (action === 'view-qr') {
+            const qrInfo = resolveOrderQr(order);
+            if (!qrInfo) {
+              showToast('暂无肾码：请在「设置-厂商规则」上传长期肾码或编辑本单上传专属肾码', true);
+              return;
+            }
+            openViewer({
+            title: `${displayName} · 扫码交肾`,
+              sub: qrInfo.source,
+              imgRef: qrInfo.ref,
+              qrOrder: order
+            });
+          } else if (action === 'export-ics') {
+            exportOrdersToIcs([order], `${displayName}_DDL.ics`);
+          }
+        });
+      }
+
+      // ---------- App Bootstrap ----------
+      async function init() {
+        loadGhConfig();
+        await loadStateFromIDB();
+        bindEvents();
+        renderAll();
+        if (isGhConfigured() && navigator.onLine) {
+          runSmartSync({ silent: true, mode: 'smart' });
+        }
+      }
+
+      init();
+    })();
+  </script>
+</body>
+</html>
